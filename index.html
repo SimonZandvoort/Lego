@@ -3,7 +3,8 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>LEGO Bouwer – van foto of beschrijving naar bouwplan</title>
+<title>LEGO Bouwer – van foto of beschrijving naar 3D-bouwplan</title>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}</script>
 <style>
   :root{--rood:#D01012;--geel:#FFCF00;--blauw:#0055BF;--ink:#1d2330;--muted:#5b6475;--line:#e3e6ec;--bg:#f5f6f8;--card:#fff;}
   *{box-sizing:border-box}
@@ -26,6 +27,7 @@
   textarea{width:100%;min-height:80px;border:1px solid var(--line);border-radius:8px;padding:10px;font:inherit;resize:vertical}
   label.row{display:flex;justify-content:space-between;align-items:center;gap:10px;margin:9px 0;font-size:14px}
   label.row span.v{color:var(--muted);font-variant-numeric:tabular-nums;min-width:70px;text-align:right}
+  input[type=text],input[type=password]{font:inherit;padding:6px 8px;border:1px solid var(--line);border-radius:7px;background:#fff;width:190px;max-width:60%}
   select,input[type=number]{font:inherit;padding:6px 8px;border:1px solid var(--line);border-radius:7px;background:#fff;max-width:190px}
   input[type=range]{flex:1;accent-color:var(--blauw)}
   .btn{display:inline-flex;align-items:center;gap:6px;padding:9px 14px;border-radius:8px;border:1px solid var(--line);background:#fff;cursor:pointer;font-weight:600;font:inherit;font-weight:600}
@@ -48,6 +50,15 @@
   body.m-mosaic .only-mosaic{display:block}
   label.only-standing,label.only-mosaic{display:none}
   body.m-standing label.only-standing,body.m-mosaic label.only-mosaic{display:flex}
+  .only-3d{display:none}
+  body.m-3d .only-3d{display:block}
+  body.m-3d label.only-3d{display:flex}
+  body.m-3d .not-3d{display:none!important}
+  .viewer3d{width:100%;height:520px;border-radius:10px;background:linear-gradient(#f7f9fc,#e3e8f0);overflow:hidden;touch-action:none;position:relative}
+  .viewer3d.small{height:260px;margin-bottom:10px}
+  .viewer3d .empty{position:absolute;inset:0;display:grid;place-items:center}
+  details.ai{border:1px solid var(--line);border-radius:10px;padding:8px 12px;margin-top:12px;background:#fafbfc}
+  .btn.busy{opacity:.6;pointer-events:none}
   .canvasWrap{width:100%;overflow:auto;display:flex;justify-content:center;background:repeating-conic-gradient(#f0f2f5 0 25%,#fff 0 50%) 0 0/20px 20px;border-radius:10px;padding:12px;min-height:120px}
   canvas{display:block;touch-action:none}
   .toolbar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:10px}
@@ -98,7 +109,7 @@
 <body class="m-standing">
 <header>
   <div class="logo"><i></i><i></i><i></i><i></i></div>
-  <div><h1>LEGO Bouwer</h1><p>Van foto of beschrijving naar LEGO-figuur, met bouwinstructie per stap en een boodschappenlijst met steentjes</p></div>
+  <div><h1>LEGO Bouwer</h1><p>Van foto of beschrijving (met of zonder AI) naar LEGO-figuur, mozaïek of 3D-model, met bouwinstructie per stap en een boodschappenlijst</p></div>
 </header>
 
 <div class="layout" id="app">
@@ -113,10 +124,12 @@
         <div class="drop" id="drop">Klik om een foto te kiezen<br><span class="hint">of sleep een afbeelding hierheen (jpg, png, heic als je browser het ondersteunt)</span></div>
         <input type="file" id="file" accept="image/*" hidden>
         <p class="hint">Tip: een foto met een rustige, effen achtergrond geeft het mooiste figuur. Zet ‘Achtergrond verwijderen’ aan voor een los figuur.</p>
+        <div class="btns"><button class="btn primary" id="btnAiPhoto" disabled>🤖 Maak 3D-model met AI</button></div>
+        <p class="hint">De AI bekijkt je foto en ontwerpt er een 3D-model van. Zonder AI kies je bij ‘Soort bouwwerk’ voor ‘3D-model’: de foto wordt dan zelf rond opgebouwd.</p>
       </div>
       <div id="paneText" style="display:none">
         <textarea id="desc" placeholder="Beschrijf wat je wilt bouwen…"></textarea>
-        <div class="btns"><button class="btn primary" id="btnDesc">Maak bouwwerk</button></div>
+        <div class="btns"><button class="btn primary" id="btnAiDesc">🤖 Maak met AI</button><button class="btn" id="btnDesc">Maak met trefwoorden</button></div>
         <details>
           <summary>Wat begrijpt de bouwer?</summary>
           <div class="hint" id="wordHelp"></div>
@@ -127,13 +140,27 @@
         <div id="srcLabel" class="hint"></div>
       </div>
       <div id="msg" class="msg"></div>
+      <details id="aiDetails" class="ai">
+        <summary>🤖 AI-instellingen</summary>
+        <label class="row">Aanbieder
+          <select id="aiProvider"><option value="openai">OpenAI (ChatGPT)</option><option value="anthropic">Anthropic (Claude)</option><option value="gemini">Google (Gemini)</option></select>
+        </label>
+        <label class="row">Model <input type="text" id="aiModel"></label>
+        <label class="row">API-sleutel <input type="password" id="aiKey" autocomplete="off" placeholder="plak je sleutel"></label>
+        <label class="row">Onthoud op dit apparaat <input type="checkbox" id="aiRemember" style="margin-left:auto"></label>
+        <label class="row">Grootte AI-model
+          <select id="aiSize"><option value="12">Klein (± 12 noppen)</option><option value="20" selected>Middel (± 20 noppen)</option><option value="28">Groot (± 28 noppen)</option></select>
+        </label>
+        <p class="hint">De sleutel blijft in je eigen browser en gaat alleen naar de gekozen aanbieder. Zet hem nooit in de code op GitHub. Elke aanvraag kost een klein bedrag op jouw account bij de aanbieder. Een foto wordt naar de aanbieder gestuurd; gebruik geen foto's van personen zonder hun toestemming.</p>
+      </details>
     </section>
 
     <section class="card">
       <h2><span class="num">2</span>Instellingen</h2>
       <label class="row">Soort bouwwerk
         <select id="mode">
-          <option value="standing">Staand figuur (stenen)</option>
+          <option value="standing">Staand figuur (stenen, plat)</option>
+          <option value="3d">3D-model (stenen, rondom)</option>
           <option value="mosaic">Mozaïek (plat, op grondplaat)</option>
         </select>
       </label>
@@ -154,6 +181,20 @@
         </select>
       </label>
       <label class="row only-mosaic">Achtergrondkleur <select id="bgColor"></select></label>
+
+      <label class="row only-3d">3D-vorm uit foto
+        <select id="method3d">
+          <option value="inflate">Opgeblazen (rond, zoals een knuffel)</option>
+          <option value="lathe">Draaisymmetrisch (vaas, boom, fles)</option>
+          <option value="extrude">Recht uitgetrokken (blok)</option>
+        </select>
+      </label>
+      <label class="row only-3d">Max. dikte <input type="range" id="depth3d" min="1" max="40" value="8"><span class="v" id="depth3dV"></span></label>
+      <label class="row only-3d">Binnenkant
+        <select id="interior"><option value="same">Zelfde kleur als buitenkant</option><option value="fill">Eén vulkleur (makkelijker sorteren)</option></select>
+      </label>
+      <label class="row only-3d">Vulkleur <select id="fillColor"></select></label>
+      <p class="hint only-3d">Bij een AI-model bepaalt de AI de vorm en schaalt ‘Breedte’ het model.</p>
 
       <fieldset>
         <legend>Kleuren</legend>
@@ -190,7 +231,9 @@
   <div class="col">
     <section class="card">
       <h2><span class="num">3</span>Jouw LEGO-ontwerp</h2>
-      <div class="toolbar">
+      <div class="viewer3d only-3d" id="view3d"><div class="empty hint">Kies een foto of beschrijving om een 3D-model te maken.</div></div>
+      <p class="hint only-3d">Sleep om te draaien, scroll of knijp om te zoomen, rechtermuisknop of twee vingers om te verschuiven.</p>
+      <div class="toolbar not-3d">
         <div class="seg" id="toolSeg">
           <button data-tool="view" class="active">👀 Bekijken</button>
           <button data-tool="paint">🖌️ Tekenen</button>
@@ -198,8 +241,8 @@
         </div>
         <span class="hint" id="toolHint">Kies ‘Tekenen’ om noppen met de hand aan te passen.</span>
       </div>
-      <div class="palette" id="paintPalette" style="display:none"></div>
-      <div class="canvasWrap" id="previewWrap"><div class="empty" id="emptyState">Kies een foto of maak een beschrijving om te beginnen.</div><canvas id="preview" style="display:none"></canvas></div>
+      <div class="palette not-3d" id="paintPalette" style="display:none"></div>
+      <div class="canvasWrap not-3d" id="previewWrap"><div class="empty" id="emptyState">Kies een foto of maak een beschrijving om te beginnen.</div><canvas id="preview" style="display:none"></canvas></div>
       <div class="stats" id="stats"></div>
       <div class="summary" id="summary"></div>
     </section>
@@ -215,6 +258,7 @@
       <div class="stepGrid">
         <div class="canvasWrap" id="stepWrap"><canvas id="stepCanvas"></canvas></div>
         <div>
+          <div class="viewer3d small only-3d" id="step3d"></div>
           <div class="hint" id="stepIntro" style="margin-bottom:6px"></div>
           <ul class="stepList" id="stepList"></ul>
         </div>
@@ -472,6 +516,7 @@ function partInfo(p,depth){
     case 'plateopt':return {id:PART.plate[p.len],name:'Plaat 1 x '+p.len};
     case 'tile':case 'tileopt':return {id:PART.tile[p.len],name:'Tegel 1 x '+p.len};
     case 'round':return {id:'98138',name:'Tegel rond 1 x 1'};
+    case 'b3':{const a=Math.min(p.w,p.d),l=Math.max(p.w,p.d);return a===1?{id:PART.brick1[l],name:'Steen 1 x '+l}:{id:PART.brick2[l],name:'Steen 2 x '+l};}
   }
   return {id:'?',name:'?'};
 }
@@ -564,6 +609,294 @@ function shade(hex,pct){
 }
 function isLight(hex){const [r,g,b]=hexToRgb(hex);return 0.299*r+0.587*g+0.114*b>150;}
 
+/* ====================== 3D-LOGICA ====================== */
+const SIZES3=[[2,8],[2,6],[2,4],[2,3],[2,2],[1,8],[1,6],[1,4],[1,3],[1,2],[1,1]];
+function makeVox(W,D,H){return {W,D,H,data:new Int16Array(W*D*H).fill(-1)};}
+function vIdx(v,x,y,z){return x+v.W*(y+v.D*z);}
+function trimVox(v){
+  let x0=v.W,x1=-1,y0=v.D,y1=-1,z0=v.H,z1=-1;
+  for(let z=0;z<v.H;z++)for(let y=0;y<v.D;y++)for(let x=0;x<v.W;x++)if(v.data[vIdx(v,x,y,z)]!==-1){
+    if(x<x0)x0=x;if(x>x1)x1=x;if(y<y0)y0=y;if(y>y1)y1=y;if(z<z0)z0=z;if(z>z1)z1=z;}
+  if(x1<0)return null;
+  const n=makeVox(x1-x0+1,y1-y0+1,z1-z0+1);
+  for(let z=z0;z<=z1;z++)for(let y=y0;y<=y1;y++)for(let x=x0;x<=x1;x++)n.data[vIdx(n,x-x0,y-y0,z-z0)]=v.data[vIdx(v,x,y,z)];
+  return n;
+}
+function inflateGrid(grid,method,maxDepth){
+  const H=grid.length,W=grid[0].length;
+  const filled=(x,r)=>x>=0&&x<W&&r>=0&&r<H&&grid[r][x]>=0;
+  if(method==='lathe'){
+    const rows=[];let maxR=0;
+    for(let r=0;r<H;r++){let l=-1,rt=-1;for(let x=0;x<W;x++)if(grid[r][x]>=0){if(l<0)l=x;rt=x;}rows.push([l,rt]);if(l>=0)maxR=Math.max(maxR,(rt-l+1)/2);}
+    const D=Math.max(1,Math.round(maxR*2)),v=makeVox(W,D,H),cy=D/2;
+    for(let r=0;r<H;r++){
+      const [l,rt]=rows[r];if(l<0)continue;
+      const cx=(l+rt+1)/2,rad=(rt-l+1)/2,z=H-1-r;
+      for(let y=0;y<D;y++)for(let x=0;x<W;x++){
+        const dx=x+0.5-cx,dy=y+0.5-cy,rr=Math.hypot(dx,dy);if(rr>rad+0.01)continue;
+        let sx=Math.floor(cx+(dx>=0?rr:-rr));sx=Math.min(rt,Math.max(l,sx));let c=grid[r][sx];
+        if(c<0)for(let k=1;k<W;k++){if(filled(sx-k,r)){c=grid[r][sx-k];break;}if(filled(sx+k,r)){c=grid[r][sx+k];break;}}
+        v.data[vIdx(v,x,y,z)]=c;
+      }
+    }
+    return v;
+  }
+  const D=Math.max(1,Math.round(maxDepth)),v=makeVox(W,D,H),c=D/2;
+  let dist=null,dmax=1;
+  if(method==='inflate'){
+    const bnd=[];
+    for(let r=-1;r<=H;r++)for(let x=-1;x<=W;x++){if(filled(x,r))continue;if(filled(x-1,r)||filled(x+1,r)||filled(x,r-1)||filled(x,r+1))bnd.push([x,r]);}
+    dist=grid.map((row,r)=>row.map((col,x)=>{if(col<0)return 0;let m=1e9;for(const [bx,br] of bnd){const d=Math.hypot(bx-x,(br-r)*1.2);if(d<m)m=d;}return m;}));
+    dist.forEach(row=>row.forEach(d=>{if(d>dmax)dmax=d;}));
+  }
+  for(let r=0;r<H;r++)for(let x=0;x<W;x++){
+    const col=grid[r][x];if(col<0)continue;const z=H-1-r;let h=D/2;
+    if(dist){const dn=Math.min(1,(dist[r][x]-0.5)/Math.max(0.5,dmax-0.5));h=Math.max(0.5,(D/2)*Math.sqrt(Math.max(0,1-(1-dn)*(1-dn))));}
+    for(let y=0;y<D;y++)if(Math.abs(y+0.5-c)<=h+1e-6)v.data[vIdx(v,x,y,z)]=col;
+  }
+  return v;
+}
+function fillInterior(v){
+  const {W,D,H,data}=v,list=[],f=(x,y,z)=>data[vIdx(v,x,y,z)]!==-1;
+  for(let z=1;z<H-1;z++)for(let y=1;y<D-1;y++)for(let x=1;x<W-1;x++)
+    if(f(x,y,z)&&f(x-1,y,z)&&f(x+1,y,z)&&f(x,y-1,z)&&f(x,y+1,z)&&f(x,y,z-1)&&f(x,y,z+1))list.push(vIdx(v,x,y,z));
+  list.forEach(k=>{data[k]=-2;});
+  return list.length;
+}
+function nearestColor(ci,pal){
+  if(pal.includes(ci))return ci;
+  const a=COLORS[ci].lab;let best=pal[0],bd=Infinity;
+  for(const p of pal){const b=COLORS[p].lab,d=(a[0]-b[0])**2+(a[1]-b[1])**2+(a[2]-b[2])**2;if(d<bd){bd=d;best=p;}}
+  return best;
+}
+function restrictColors(data,pal,maxC){
+  if(pal.length<COLORS.length)for(let i=0;i<data.length;i++)if(data[i]>=0)data[i]=nearestColor(data[i],pal);
+  const cnt=new Map();for(const c of data)if(c>=0)cnt.set(c,(cnt.get(c)||0)+1);
+  if(cnt.size>maxC){const keep=[...cnt.entries()].sort((a,b)=>b[1]-a[1]).slice(0,maxC).map(e=>e[0]);
+    for(let i=0;i<data.length;i++)if(data[i]>=0)data[i]=nearestColor(data[i],keep);}
+}
+function colorByName(n){
+  const fb=C('Light Bluish Gray');
+  if(typeof n!=='string')return fb;
+  const s=n.trim().toLowerCase();
+  if(/^#?[0-9a-f]{6}$/.test(s)){const [r,g,b]=hexToRgb(s.replace('#',''));const L=rgbToLab(r,g,b);let best=0,bd=Infinity;COLORS.forEach(c=>{const d=(L[0]-c.lab[0])**2+(L[1]-c.lab[1])**2+(L[2]-c.lab[2])**2;if(d<bd){bd=d;best=c.i;}});return best;}
+  let i=COLORS.findIndex(c=>c.bl.toLowerCase()===s||c.nl.toLowerCase()===s);if(i>=0)return i;
+  const alias={'gray':'Light Bluish Gray','grey':'Light Bluish Gray','light gray':'Light Bluish Gray','light grey':'Light Bluish Gray','dark gray':'Dark Bluish Gray','dark grey':'Dark Bluish Gray','brown':'Reddish Brown','skin':'Light Nougat','beige':'Tan','pink':'Dark Pink','purple':'Dark Purple','light blue':'Bright Light Blue','gold':'Bright Light Orange','silver':'Light Bluish Gray','light green':'Bright Green','light yellow':'Bright Light Yellow'};
+  if(alias[s])return C(alias[s]);
+  const w=COLOR_WORDS[normText(s)];if(w)return C(w);
+  const cand=COLORS.filter(c=>s.includes(c.bl.toLowerCase())).sort((a,b)=>b.bl.length-a.bl.length);
+  return cand.length?cand[0].i:fb;
+}
+function extractJson(txt){
+  if(typeof txt!=='string')return txt;
+  const t=txt.replace(/```(?:json)?/gi,'');const a=t.indexOf('{'),b=t.lastIndexOf('}');
+  if(a<0||b<=a)throw new Error('Het AI-antwoord bevat geen JSON.');
+  return JSON.parse(t.slice(a,b+1));
+}
+function sanitizeModel(raw){
+  const m=extractJson(raw);
+  if(!m||!Array.isArray(m.parts)||!m.parts.length)throw new Error('Het AI-antwoord bevat geen onderdelen.');
+  const SH=['box','ellipsoid','cylinder','cone'],parts=[];
+  for(const p of m.parts){
+    if(!p||!Array.isArray(p.from)||!Array.isArray(p.to))continue;
+    const f=p.from.slice(0,3).map(n=>Math.round(+n)),t=p.to.slice(0,3).map(n=>Math.round(+n));
+    if(f.length<3||t.length<3||[...f,...t].some(n=>!isFinite(n)))continue;
+    parts.push({shape:SH.includes(p.shape)?p.shape:'box',color:colorByName(p.color),from:f,to:t,axis:['x','y','z'].includes(p.axis)?p.axis:'z',remove:!!p.remove});
+  }
+  const solid=parts.filter(p=>!p.remove);
+  if(!solid.length)throw new Error('Het AI-antwoord bevat geen bruikbare vormen.');
+  const mn=[Infinity,Infinity,Infinity],mx=[-Infinity,-Infinity,-Infinity];
+  solid.forEach(p=>{for(let i=0;i<3;i++){mn[i]=Math.min(mn[i],p.from[i],p.to[i]);mx[i]=Math.max(mx[i],p.from[i],p.to[i]);}});
+  parts.forEach(p=>{for(let i=0;i<3;i++){p.from[i]-=mn[i];p.to[i]-=mn[i];}});
+  const size=[0,1,2].map(i=>mx[i]-mn[i]+1);
+  if(size.some(n=>n>200))throw new Error('Het AI-model is onrealistisch groot.');
+  return {name:String(m.name||'AI-model').slice(0,60),description:String(m.description||'').slice(0,600),size,parts};
+}
+function insideShape(p,pt,lo,hi){
+  const cen=[0,1,2].map(i=>(lo[i]+hi[i])/2),rad=[0,1,2].map(i=>(hi[i]-lo[i])/2),u=[0,1,2].map(i=>(pt[i]-cen[i])/rad[i]);
+  const e=1e-6;
+  if(p.shape==='box')return Math.abs(u[0])<=1+e&&Math.abs(u[1])<=1+e&&Math.abs(u[2])<=1+e;
+  if(p.shape==='ellipsoid')return u[0]*u[0]+u[1]*u[1]+u[2]*u[2]<=1+e;
+  const ax='xyz'.indexOf(p.axis),o=[0,1,2].filter(i=>i!==ax);
+  if(Math.abs(u[ax])>1+e)return false;
+  const q=u[o[0]]*u[o[0]]+u[o[1]]*u[o[1]];
+  if(p.shape==='cylinder')return q<=1+e;
+  const dir=p.to[ax]>=p.from[ax]?1:-1,t=dir>0?(pt[ax]-lo[ax])/(hi[ax]-lo[ax]):(hi[ax]-pt[ax])/(hi[ax]-lo[ax]);
+  const r=Math.max(0.12,1-t);return q<=r*r+e;
+}
+function voxelizeModel(m,targetW){
+  const [X,Y,Z]=m.size,s=targetW/X;
+  const W=Math.max(1,Math.round(X*s)),D=Math.max(1,Math.round(Y*s)),H=Math.max(1,Math.round(Z*s)),dims=[W,D,H];
+  const v=makeVox(W,D,H);
+  for(const p of m.parts){
+    const lo=[0,1,2].map(i=>Math.min(p.from[i],p.to[i])),hi=[0,1,2].map(i=>Math.max(p.from[i],p.to[i])+1);
+    const i0=[0,1,2].map(i=>Math.max(0,Math.floor(lo[i]*s))),i1=[0,1,2].map(i=>Math.min(dims[i]-1,Math.ceil(hi[i]*s)-1));
+    const val=p.remove?-1:p.color;let count=0;
+    for(let z=i0[2];z<=i1[2];z++)for(let y=i0[1];y<=i1[1];y++)for(let x=i0[0];x<=i1[0];x++){
+      if(insideShape(p,[(x+0.5)/s,(y+0.5)/s,(z+0.5)/s],lo,hi)){v.data[vIdx(v,x,y,z)]=val;count++;}
+    }
+    if(!count&&!p.remove){
+      const c=[0,1,2].map(i=>Math.min(dims[i]-1,Math.max(0,Math.floor((lo[i]+hi[i])/2*s))));
+      v.data[vIdx(v,c[0],c[1],c[2])]=val;
+    }
+  }
+  return v;
+}
+function packVoxels(v,fillColor){
+  const {W,D,H,data}=v,bricks=[],owners=[],layers=[];
+  for(let z=0;z<H;z++){
+    const own=new Int32Array(W*D).fill(-1);owners.push(own);
+    const below=z>0?owners[z-1]:null,horiz=z%2===0,outer=horiz?D:W,inner=horiz?W:D,off=W*D*z;
+    let any=false;
+    for(let o=0;o<outer;o++)for(let q=0;q<inner;q++){
+      const x=horiz?q:o,y=horiz?o:q,k=x+W*y,c=data[k+off];
+      if(c===-1||own[k]>=0)continue;
+      let best=[1,1],bs=-Infinity,bestCol=c;
+      for(const [a,b] of SIZES3){
+        for(const [w,d] of (a===b?[[a,b]]:[[a,b],[b,a]])){
+          if(x+w>W||y+d>D)continue;
+          let ok=true,sup=0,col=c;const ids=new Set();
+          for(let yy=y;yy<y+d&&ok;yy++)for(let xx=x;xx<x+w;xx++){
+            const kk=xx+W*yy,cc=data[kk+off];if(cc===-1||own[kk]>=0){ok=false;break;}
+            if(cc!==-2){if(col===-2)col=cc;else if(cc!==col){ok=false;break;}}
+            if(below&&below[kk]>=0){ids.add(below[kk]);sup++;}
+          }
+          if(!ok)continue;
+          let sc=w*d*10;
+          if(below){if(ids.size>=2)sc+=(ids.size-1)*8;if(sup===0)sc-=3;}
+          if(w!==d&&((w>d)===horiz))sc+=2;
+          if(sc>bs){bs=sc;best=[w,d];bestCol=col;}
+        }
+      }
+      const id=bricks.length,[w,d]=best;
+      bricks.push({id,x,y,z,w,d,color:bestCol===-2?(fillColor==null?C('Light Bluish Gray'):fillColor):bestCol,kind:'b3',step:0,len:w*d});
+      for(let yy=y;yy<y+d;yy++)for(let xx=x;xx<x+w;xx++)own[xx+W*yy]=id;
+      any=true;
+    }
+    if(any)layers.push(z);
+  }
+  const zi=new Map(layers.map((z,i)=>[z,i]));bricks.forEach(b=>{b.step=zi.get(b.z);});
+  const par=bricks.map((_,i)=>i),find=i=>{while(par[i]!==i){par[i]=par[par[i]];i=par[i];}return i;};
+  for(const b of bricks){
+    if(b.z===0)continue;const below=owners[b.z-1];
+    for(let yy=b.y;yy<b.y+b.d;yy++)for(let xx=b.x;xx<b.x+b.w;xx++){const o=below[xx+W*yy];if(o>=0){const ra=find(b.id),rb=find(o);if(ra!==rb)par[ra]=rb;}}
+  }
+  const size=new Map();bricks.forEach(b=>{const r=find(b.id);size.set(r,(size.get(r)||0)+1);});
+  let main=-1,ms=-1;size.forEach((n,r)=>{if(n>ms){ms=n;main=r;}});
+  const loose=new Set();bricks.forEach(b=>{if(find(b.id)!==main)loose.add(b.id);});
+  return {bricks,layers,loose,parts:size.size};
+}
+function rowLabel(n){let s='';n++;while(n>0){const m=(n-1)%26;s=String.fromCharCode(65+m)+s;n=Math.floor((n-1)/26);}return s;}
+function pos3d(b,D){
+  const tl=rowLabel(D-(b.y+b.d))+(b.x+1),br=rowLabel(D-1-b.y)+(b.x+b.w);
+  return b.w*b.d===1?tl:tl+'–'+br;
+}
+
+/* ====================== AI ====================== */
+const AI_DEFAULT_MODELS={openai:'gpt-4o',anthropic:'claude-sonnet-4-5',gemini:'gemini-2.5-flash'};
+function aiSystemPrompt(){
+  return `You are an expert LEGO sculpture designer. You design a model as a list of simple 3D shapes on a stud grid and return ONLY a JSON object, no other text.
+Coordinate system: x = width in studs (left to right), y = depth in studs (y=0 is the FRONT, facing the viewer), z = height in brick layers (z=0 is the ground). One brick layer is 1.2 times taller than a stud is wide, so a cube that is 10 studs wide is about 8 layers high.
+JSON format:
+{"name":"short Dutch name","description":"2-3 Dutch sentences describing the model","size":[X,Y,Z],"parts":[{"shape":"box|ellipsoid|cylinder|cone","color":"<color name>","from":[x,y,z],"to":[x,y,z],"axis":"x|y|z","remove":false}]}
+Rules:
+- from/to are inclusive integer corners of the bounding box of the shape, inside 0..X-1, 0..Y-1, 0..Z-1.
+- ellipsoid fills its box with a rounded shape; cylinder is round in the plane perpendicular to "axis"; cone is a cylinder that narrows to a point toward the "to" end along "axis".
+- Parts are applied in order: later parts paint over earlier ones. "remove": true carves empty space (for example between legs or arms).
+- Build solid, connected models that stand on z=0 with a stable bottom. No floating parts.
+- Use 15 to 80 parts. Add recognisable details with small parts of 1-2 studs on the outside surface (eyes, nose, mouth, buttons, windows, stripes, logos), mostly on the front (y=0 side).
+- Choose proportions that make the subject instantly recognisable; slightly chunky and cartoonish is good.
+- Use only these color names: ${COLORS.map(c=>c.bl).join(', ')}.`;
+}
+function aiUserPrompt(desc,target,fromPhoto){
+  const base=fromPhoto?'Design a LEGO model of the main subject in this photo. Match its shape, proportions and colours.':'Design a LEGO model of: "'+desc+'".';
+  return base+(fromPhoto&&desc?' Extra wishes from the user: "'+desc+'".':'')+' Target width about '+target+' studs. Return the JSON only.';
+}
+async function callAI(cfg,system,user,imageB64){
+  let res,j;
+  try{
+    if(cfg.provider==='openai'){
+      const content=[{type:'text',text:user}];
+      if(imageB64)content.push({type:'image_url',image_url:{url:'data:image/jpeg;base64,'+imageB64}});
+      res=await fetch('https://api.openai.com/v1/chat/completions',{method:'POST',headers:{'Content-Type':'application/json','Authorization':'Bearer '+cfg.key},
+        body:JSON.stringify({model:cfg.model,messages:[{role:'system',content:system},{role:'user',content}],response_format:{type:'json_object'}})});
+      j=await res.json();if(!res.ok)throw new Error((j.error&&j.error.message)||('HTTP '+res.status));
+      return j.choices[0].message.content;
+    }
+    if(cfg.provider==='anthropic'){
+      const content=[];
+      if(imageB64)content.push({type:'image',source:{type:'base64',media_type:'image/jpeg',data:imageB64}});
+      content.push({type:'text',text:user});
+      res=await fetch('https://api.anthropic.com/v1/messages',{method:'POST',headers:{'Content-Type':'application/json','x-api-key':cfg.key,'anthropic-version':'2023-06-01','anthropic-dangerous-direct-browser-access':'true'},
+        body:JSON.stringify({model:cfg.model,max_tokens:8000,system,messages:[{role:'user',content}]})});
+      j=await res.json();if(!res.ok)throw new Error((j.error&&j.error.message)||('HTTP '+res.status));
+      return j.content.filter(c=>c.type==='text').map(c=>c.text).join('');
+    }
+    const parts=[{text:user}];
+    if(imageB64)parts.push({inline_data:{mime_type:'image/jpeg',data:imageB64}});
+    res=await fetch('https://generativelanguage.googleapis.com/v1beta/models/'+encodeURIComponent(cfg.model)+':generateContent?key='+encodeURIComponent(cfg.key),{method:'POST',headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({systemInstruction:{parts:[{text:system}]},contents:[{role:'user',parts}],generationConfig:{responseMimeType:'application/json'}})});
+    j=await res.json();if(!res.ok)throw new Error((j.error&&j.error.message)||('HTTP '+res.status));
+    return ((j.candidates&&j.candidates[0]&&j.candidates[0].content&&j.candidates[0].content.parts)||[]).map(p=>p.text||'').join('');
+  }catch(e){
+    if(e instanceof TypeError)throw new Error('De AI-aanbieder is niet bereikbaar. Controleer je internetverbinding en de gekozen aanbieder.');
+    throw e;
+  }
+}
+
+/* ====================== 3D-WEERGAVE (three.js) ====================== */
+function makeViewerClass(THREE,OrbitControls){
+  return class Viewer{
+    constructor(el){
+      this.el=el;
+      const r=this.renderer=new THREE.WebGLRenderer({antialias:true,alpha:true,preserveDrawingBuffer:true});
+      r.setPixelRatio(Math.min(2,window.devicePixelRatio||1));
+      el.innerHTML='';el.appendChild(r.domElement);
+      Object.assign(r.domElement.style,{width:'100%',height:'100%',display:'block'});
+      this.scene=new THREE.Scene();
+      this.camera=new THREE.PerspectiveCamera(35,1,0.1,5000);
+      this.controls=new OrbitControls(this.camera,r.domElement);this.controls.enableDamping=true;
+      this.scene.add(new THREE.HemisphereLight(0xffffff,0x8090a0,1.2));
+      const d1=new THREE.DirectionalLight(0xffffff,1.8);d1.position.set(40,80,60);this.scene.add(d1);
+      const d2=new THREE.DirectionalLight(0xffffff,0.5);d2.position.set(-50,30,-40);this.scene.add(d2);
+      this.group=new THREE.Group();this.scene.add(this.group);
+      this.boxG=new THREE.BoxGeometry(1,1,1);this.studG=new THREE.CylinderGeometry(0.3,0.3,0.18,16);
+      this.mat=new THREE.MeshStandardMaterial({color:0xffffff,roughness:0.42,metalness:0});
+      this.THREE=THREE;this.key='';
+      this.resize();
+      if(window.ResizeObserver)new ResizeObserver(()=>this.resize()).observe(el);
+      const loop=()=>{requestAnimationFrame(loop);this.controls.update();r.render(this.scene,this.camera);};loop();
+    }
+    resize(){const w=this.el.clientWidth||400,h=this.el.clientHeight||300;this.renderer.setSize(w,h,false);this.camera.aspect=w/h;this.camera.updateProjectionMatrix();}
+    setModel(m){
+      const T=this.THREE;
+      while(this.group.children.length){const c=this.group.children.pop();if(c.dispose)c.dispose();}
+      const {W,D,H}=m,shown=m.bricks.filter(b=>b.step<=m.upto),occ=new Set();
+      shown.forEach(b=>{for(let y=b.y;y<b.y+b.d;y++)for(let x=b.x;x<b.x+b.w;x++)occ.add(x+W*(y+D*b.z));});
+      const M=new T.Matrix4(),Q=new T.Quaternion(),P=new T.Vector3(),S=new T.Vector3(),col=new T.Color(),white=new T.Color(0xffffff),studs=[];
+      const mesh=new T.InstancedMesh(this.boxG,this.mat,Math.max(1,shown.length));
+      shown.forEach((b,i)=>{
+        P.set(b.x+b.w/2-W/2,(b.z+0.5)*1.2,D/2-(b.y+b.d/2));S.set(b.w-0.04,1.16,b.d-0.04);M.compose(P,Q,S);mesh.setMatrixAt(i,M);
+        col.set(m.hex[b.color]);if(m.highlight>=0&&b.step<m.highlight)col.lerp(white,0.45);mesh.setColorAt(i,col);
+        for(let y=b.y;y<b.y+b.d;y++)for(let x=b.x;x<b.x+b.w;x++)if(!occ.has(x+W*(y+D*(b.z+1))))studs.push([x,y,b.z,col.clone()]);
+      });
+      mesh.count=shown.length;if(mesh.instanceColor)mesh.instanceColor.needsUpdate=true;this.group.add(mesh);
+      if(studs.length){
+        const sm=new T.InstancedMesh(this.studG,this.mat,studs.length);S.set(1,1,1);
+        studs.forEach(([x,y,z,c],i)=>{P.set(x+0.5-W/2,(z+1)*1.2+0.09,D/2-(y+0.5));M.compose(P,Q,S);sm.setMatrixAt(i,M);sm.setColorAt(i,c);});
+        sm.instanceColor.needsUpdate=true;this.group.add(sm);
+      }
+      const key=W+'x'+D+'x'+H;
+      if(key!==this.key){
+        this.key=key;const r=Math.max(W,D,H*1.2);
+        this.controls.target.set(0,H*0.6,0);this.camera.position.set(r*0.9,H*0.9+r*0.35,r*1.7);
+        this.camera.far=r*30;this.camera.updateProjectionMatrix();this.controls.update();
+      }
+    }
+    snapshot(){this.renderer.render(this.scene,this.camera);return this.renderer.domElement.toDataURL('image/png');}
+  };
+}
+
 /* ====================== UI ====================== */
 if(typeof document!=='undefined'&&document.getElementById('app')){
 const $=id=>document.getElementById(id);
@@ -572,6 +905,7 @@ const state={spec:null,mode:'standing',grid:null,pieces:[],loose:new Set(),steps
 function colorOptions(sel,def){sel.innerHTML=COLORS.map(c=>`<option value="${c.i}"${c.i===def?' selected':''}>${c.nl} (${c.bl})</option>`).join('');}
 colorOptions($('baseColor'),C('Dark Bluish Gray'));
 colorOptions($('bgColor'),C('White'));
+colorOptions($('fillColor'),C('Light Bluish Gray'));
 
 $('wordHelp').innerHTML=
  '<p><b>Poppetje:</b> gebruik woorden als <i>poppetje, mannetje, meisje, medewerker</i> en geef kleuren voor <i>haar, shirt/trui/jas, broek, schoenen, pet/hoed</i>. Ook <i>kaal, lang haar, lichte huid</i> en <i>coolblue</i> werken.</p>'+
@@ -601,6 +935,7 @@ function loadFile(f){
     cv.getContext('2d').drawImage(img,0,0,cv.width,cv.height);
     URL.revokeObjectURL(url);
     state.spec={type:'photo',canvas:cv,label:f.name.replace(/\.[^.]+$/,'')};
+    state.photo=cv;$('btnAiPhoto').disabled=false;
     state.swap={};hideMsg();process();
   };
   img.onerror=()=>showMsg('Deze afbeelding kan je browser niet openen. Probeer een JPG of PNG.','err');
@@ -617,11 +952,67 @@ $('btnDesc').onclick=()=>{
   if(spec.type==='text')setWidth(mode==='mosaic'?Math.min(96,Math.max(16,Math.ceil(spec.text.length*7/16)*16)):Math.min(48,Math.max(12,spec.text.length*7)));
   process();
 };
-$('desc').addEventListener('keydown',e=>{if(e.key==='Enter'&&(e.metaKey||e.ctrlKey))$('btnDesc').click();});
+$('desc').addEventListener('keydown',e=>{if(e.key==='Enter'&&(e.metaKey||e.ctrlKey))$('btnAiDesc').click();});
+
+/* AI-instellingen */
+function lsGet(){try{return JSON.parse(localStorage.getItem('legoBouwerAI')||'{}');}catch(e){return {};}}
+function lsSet(o){try{localStorage.setItem('legoBouwerAI',JSON.stringify(o));}catch(e){}}
+(function initAi(){
+  const sv=lsGet();
+  $('aiProvider').value=sv.provider||'openai';
+  $('aiModel').value=sv.model||AI_DEFAULT_MODELS[$('aiProvider').value];
+  if(sv.key){$('aiKey').value=sv.key;$('aiRemember').checked=true;}
+  if(sv.size)$('aiSize').value=sv.size;
+})();
+function saveAi(){
+  const o={provider:$('aiProvider').value,model:$('aiModel').value.trim(),size:$('aiSize').value};
+  if($('aiRemember').checked)o.key=$('aiKey').value.trim();
+  lsSet(o);
+}
+let lastProvider=$('aiProvider').value;
+$('aiProvider').addEventListener('change',()=>{
+  const m=$('aiModel').value.trim();
+  if(!m||m===AI_DEFAULT_MODELS[lastProvider])$('aiModel').value=AI_DEFAULT_MODELS[$('aiProvider').value];
+  lastProvider=$('aiProvider').value;saveAi();
+});
+['aiModel','aiKey','aiRemember','aiSize'].forEach(id=>$(id).addEventListener('change',saveAi));
+function photoB64(cv){
+  const sc=Math.min(1,768/Math.max(cv.width,cv.height)),c=document.createElement('canvas');
+  c.width=Math.round(cv.width*sc);c.height=Math.round(cv.height*sc);
+  const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);x.drawImage(cv,0,0,c.width,c.height);
+  return c.toDataURL('image/jpeg',0.85).split(',')[1];
+}
+async function runAI(fromPhoto){
+  const cfg={provider:$('aiProvider').value,model:$('aiModel').value.trim()||AI_DEFAULT_MODELS[$('aiProvider').value],key:$('aiKey').value.trim()};
+  if(!cfg.key){$('aiDetails').open=true;showMsg('Vul eerst je API-sleutel in bij ‘AI-instellingen’.','err');return;}
+  const desc=$('desc').value.trim();
+  if(fromPhoto&&!state.photo){showMsg('Kies eerst een foto.','err');return;}
+  if(!fromPhoto&&!desc){showMsg('Typ eerst een beschrijving.','err');return;}
+  const btn=fromPhoto?$('btnAiPhoto'):$('btnAiDesc'),old=btn.textContent;
+  btn.classList.add('busy');btn.textContent='⏳ AI ontwerpt…';
+  showMsg('🤖 De AI ontwerpt je model. Dit duurt meestal 10 tot 60 seconden.','ok');
+  try{
+    const txt=await callAI(cfg,aiSystemPrompt(),aiUserPrompt(fromPhoto?'':desc,+$('aiSize').value,fromPhoto),fromPhoto?photoB64(state.photo):null);
+    const model=sanitizeModel(txt);
+    state.spec={type:'ai',model,label:model.name};state.swap={};
+    if($('mode').value!=='3d'){$('mode').value='3d';$('bgRemove').checked=true;applyModeUi();}
+    setWidth(Math.min(40,Math.max(6,model.size[0])));
+    showMsg('✅ “'+model.name+'” is ontworpen met '+model.parts.length+' vormen. Je kunt ook ‘Staand figuur’ of ‘Mozaïek’ kiezen.','ok');
+    process();
+  }catch(e){showMsg('AI-fout: '+e.message,'err');}
+  finally{btn.classList.remove('busy');btn.textContent=old;}
+}
+$('btnAiDesc').onclick=()=>runAI(false);
+$('btnAiPhoto').onclick=()=>runAI(true);
 
 function makeSourceCanvas(spec,mode){
   if(spec.type==='photo')return spec.canvas;
   const cv=document.createElement('canvas'),ctx=cv.getContext('2d');
+  if(spec.type==='ai'){
+    const v=voxelizeModel(spec.model,spec.model.size[0]),cw=20,chh=24;cv.width=v.W*cw;cv.height=v.H*chh;
+    for(let z=0;z<v.H;z++)for(let x=0;x<v.W;x++)for(let y=0;y<v.D;y++){const c=v.data[vIdx(v,x,y,z)];if(c>=0){ctx.fillStyle=COLORS[c].hex;ctx.fillRect(x*cw,(v.H-1-z)*chh,cw,chh);break;}}
+    return cropTransparent(cv);
+  }
   if(spec.type==='emoji'){
     const S=256,n=spec.emojis.length;cv.width=S*n;cv.height=S;
     ctx.font=Math.round(S*0.82)+'px "Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif';
@@ -659,33 +1050,56 @@ function applyModeUi(){
   const mode=$('mode').value;state.mode=mode;
   document.body.classList.toggle('m-standing',mode==='standing');
   document.body.classList.toggle('m-mosaic',mode==='mosaic');
+  document.body.classList.toggle('m-3d',mode==='3d');
   const w=$('width');
   if(mode==='mosaic'){w.min=16;w.max=96;w.step=16;if(+w.value%16)w.value=Math.max(16,Math.round(w.value/16)*16);}
+  else if(mode==='3d'){w.min=6;w.max=40;w.step=1;if(+w.value>40)w.value=40;}
   else{w.min=6;w.max=48;w.step=1;if(+w.value>48)w.value=48;}
+  if(mode==='3d')loadThree();
   updateLabels();
 }
 function updateLabels(){
   $('widthV').textContent=$('width').value+' noppen';
   const mc=+$('maxColors').value,pl=PALETTES[$('palette').value].length;
   $('maxColorsV').textContent=mc>=pl?'alle ('+pl+')':mc;
-  $('tolV').textContent=$('tol').value;$('brightV').textContent=$('bright').value;$('contrastV').textContent=$('contrast').value;$('satV').textContent=$('sat').value+'%';
+  $('tolV').textContent=$('tol').value;$('depth3dV').textContent=$('depth3d').value+' noppen';$('brightV').textContent=$('bright').value;$('contrastV').textContent=$('contrast').value;$('satV').textContent=$('sat').value+'%';
 }
 let timer=null;
 function schedule(){updateLabels();clearTimeout(timer);timer=setTimeout(process,180);}
-['width','maxColors','tol','bright','contrast','sat'].forEach(id=>$(id).addEventListener('input',schedule));
-['depth','base','baseColor','ptype','bgColor','palette','sampling','bgRemove'].forEach(id=>$(id).addEventListener('change',schedule));
-$('mode').addEventListener('change',()=>{$('bgRemove').checked=$('mode').value==='standing';applyModeUi();schedule();});
+['width','maxColors','tol','bright','contrast','sat','depth3d'].forEach(id=>$(id).addEventListener('input',schedule));
+['depth','base','baseColor','ptype','bgColor','palette','sampling','bgRemove','method3d','interior','fillColor'].forEach(id=>$(id).addEventListener('change',schedule));
+$('mode').addEventListener('change',()=>{$('bgRemove').checked=$('mode').value!=='mosaic';applyModeUi();schedule();});
 $('reserve').addEventListener('change',()=>{renderParts();});
 
 /* verwerken */
 function process(){
   if(!state.spec)return;
   const mode=$('mode').value;state.mode=mode;
+  if(mode==='3d'){
+    let v;
+    if(state.spec.type==='ai'){
+      updateThumb(makeSourceCanvas(state.spec,'standing'));
+      v=voxelizeModel(state.spec.model,+$('width').value);
+      restrictColors(v.data,PALETTES[$('palette').value],+$('maxColors').value);
+      for(let i=0;i<v.data.length;i++){const c=v.data[i];if(c>=0&&state.swap[c]!=null)v.data[i]=state.swap[c];}
+    }else{
+      const g=computeGrid('standing');if(!g)return;
+      v=inflateGrid(g,$('method3d').value,+$('depth3d').value);
+    }
+    if($('interior').value==='fill')fillInterior(v);
+    v=trimVox(v);
+    if(!v){showMsg('Het model is leeg. Probeer andere instellingen.','err');return;}
+    state.vox=v;state.grid=null;state.step=0;rebuild();return;
+  }
+  const g=computeGrid(mode);if(!g)return;
+  state.grid=g;state.step=0;rebuild();
+}
+function updateThumb(src){if(!src)return;$('thumb').src=src.toDataURL();$('thumb').style.display='block';$('srcLabel').innerHTML='<b>'+escapeHtml(state.spec.label||'')+'</b>';}
+function computeGrid(mode){
   const src=makeSourceCanvas(state.spec,mode);
-  if(!src){showMsg('Dit onderwerp kon je browser niet tekenen. Probeer een ander woord.','err');return;}
+  if(!src){showMsg('Dit onderwerp kon je browser niet tekenen. Probeer een ander woord.','err');return null;}
   const isPhoto=state.spec.type==='photo';
-  $('thumb').src=src.toDataURL();$('thumb').style.display='block';
-  $('srcLabel').innerHTML='<b>'+escapeHtml(state.spec.label||'')+'</b>';
+  updateThumb(src);
   const W=+$('width').value,a=src.height/src.width;
   let H,fit;
   if(mode==='mosaic'){fit=isPhoto?'cover':'contain';H=fit==='cover'?Math.max(16,Math.round(W*a/16)*16):Math.max(16,Math.ceil(W*a/16)*16);H=Math.min(H,128);}
@@ -719,12 +1133,19 @@ function process(){
   if(mode==='mosaic'){const bg=+$('bgColor').value;grid=grid.map(r=>r.map(v=>v<0?bg:v));}
   else{
     grid=trimGrid(grid);
-    if(!grid){showMsg('Na het verwijderen van de achtergrond bleef er niets over. Zet de gevoeligheid lager of zet ‘Achtergrond verwijderen’ uit.','err');return;}
+    if(!grid){showMsg('Na het verwijderen van de achtergrond bleef er niets over. Zet de gevoeligheid lager of zet ‘Achtergrond verwijderen’ uit.','err');return null;}
   }
-  state.grid=grid;state.step=0;
-  rebuild();
+  return grid;
 }
 function rebuild(keepStep){
+  if(state.mode==='3d'){
+    const v=state.vox;if(!v)return;
+    const res=packVoxels(v,+$('fillColor').value);
+    Object.assign(state,{pieces:res.bricks,layers:res.layers,steps:res.layers.length,loose:res.loose,W:v.W,D:v.D,H:v.H,withBase:false,depth:1,xmin:0,xmax:v.W});
+    if(!keepStep)state.step=0;
+    state.step=Math.min(state.step,state.steps-1);
+    render3D();renderSummary();renderStepUi();renderParts();return;
+  }
   const g=state.grid;if(!g)return;
   state.H=g.length;state.W=g[0].length;
   state.withBase=state.mode==='standing'&&$('base').checked;
@@ -787,11 +1208,47 @@ function renderBuild(cv,o){
     for(let y=16;y<st.H;y+=16){ctx.beginPath();ctx.moveTo(0,y*s);ctx.lineTo(cssW,y*s);ctx.stroke();}ctx.setLineDash([]);}
   return {s,ch,top};
 }
+const viewers={};let threeP=null;
+function loadThree(){
+  if(threeP)return threeP;
+  threeP=Promise.all([import('three'),import('three/addons/controls/OrbitControls.js')])
+    .then(([T,O])=>{window.LegoViewer=makeViewerClass(T,O.OrbitControls);return true;})
+    .catch(e=>{console.error(e);showMsg('De 3D-weergave kon niet laden (geen internet of geblokkeerd). Het bouwplan en de lijst werken wel.','warn');return false;});
+  return threeP;
+}
+function getViewer(id){if(!window.LegoViewer)return null;if(!viewers[id])viewers[id]=new window.LegoViewer($(id));return viewers[id];}
+function payload(upto,hl){return {bricks:state.pieces,W:state.W,D:state.D,H:state.H,hex:COLORS.map(c=>c.hex),upto,highlight:hl};}
+function render3D(){loadThree().then(ok=>{const v=ok&&getViewer('view3d');if(v)v.setModel(payload(Infinity,-1));});}
+function renderPlan(cv,i,o){
+  const st=state,z=st.layers[i],W=st.W,D=st.D,dpr=o.dpr||Math.min(2,window.devicePixelRatio||1);
+  const ml=30,mt=18,mb=22,s=Math.max(5,Math.min((o.width-ml-6)/W,(o.maxHeight-mt-mb)/D));
+  const cssW=Math.ceil(ml+W*s+6),cssH=Math.ceil(mt+D*s+mb);
+  cv.width=Math.round(cssW*dpr);cv.height=Math.round(cssH*dpr);cv.style.width=cssW+'px';cv.style.height=cssH+'px';
+  const ctx=cv.getContext('2d');ctx.setTransform(dpr,0,0,dpr,0,0);ctx.clearRect(0,0,cssW,cssH);
+  ctx.fillStyle='#eef1f5';ctx.fillRect(ml,mt,W*s,D*s);
+  if(s>=7){ctx.strokeStyle='rgba(0,0,0,.07)';ctx.lineWidth=1;for(let x=0;x<=W;x++){ctx.beginPath();ctx.moveTo(ml+x*s,mt);ctx.lineTo(ml+x*s,mt+D*s);ctx.stroke();}for(let y=0;y<=D;y++){ctx.beginPath();ctx.moveTo(ml,mt+y*s);ctx.lineTo(ml+W*s,mt+y*s);ctx.stroke();}}
+  ctx.fillStyle='#5b6475';ctx.font=Math.max(8,Math.min(11,s*0.8))+'px system-ui,sans-serif';ctx.textAlign='center';ctx.textBaseline='middle';
+  const every=s>=13?1:s>=8?2:5;
+  for(let x=0;x<W;x++)if((x+1)%every===0||x===0)ctx.fillText(String(x+1),ml+(x+0.5)*s,mt-8);
+  for(let r=0;r<D;r++)if((r+1)%every===0||r===0)ctx.fillText(rowLabel(r),ml-14,mt+(r+0.5)*s);
+  ctx.fillText('▼ VOORKANT ▼',ml+W*s/2,mt+D*s+12);
+  const rect=b=>[ml+b.x*s,mt+(D-(b.y+b.d))*s,b.w*s,b.d*s];
+  const prevZ=i>0?st.layers[i-1]:null;
+  if(prevZ===z-1){ctx.globalAlpha=0.3;for(const b of st.pieces){if(b.z!==prevZ)continue;const [x,y,w,h]=rect(b);ctx.fillStyle=COLORS[b.color].hex;ctx.fillRect(x+1,y+1,w-2,h-2);}ctx.globalAlpha=1;}
+  for(const b of st.pieces){
+    if(b.z!==z)continue;const [x,y,w,h]=rect(b),col=COLORS[b.color].hex;
+    ctx.fillStyle=col;ctx.fillRect(x+0.5,y+0.5,w-1,h-1);
+    ctx.strokeStyle=shade(col,-45);ctx.lineWidth=Math.max(1,s*0.07);ctx.strokeRect(x+1,y+1,w-2,h-2);
+    if(s>=7)for(let yy=0;yy<b.d;yy++)for(let xx=0;xx<b.w;xx++){ctx.beginPath();ctx.arc(x+(xx+0.5)*s,y+(yy+0.5)*s,s*0.3,0,6.283);ctx.fillStyle=shade(col,10);ctx.fill();ctx.strokeStyle=shade(col,-28);ctx.lineWidth=1;ctx.stroke();}
+    if(st.loose.has(b.id)){ctx.setLineDash([4,3]);ctx.strokeStyle='#ff0000';ctx.lineWidth=2;ctx.strokeRect(x+1,y+1,w-2,h-2);ctx.setLineDash([]);}
+  }
+}
 function renderPreview(){
   const wrap=$('previewWrap'),w=Math.max(200,wrap.clientWidth-24);
   state.geom=renderBuild($('preview'),{width:w,maxHeight:620});
 }
 function stepLabel(i){
+  if(state.mode==='3d')return 'Laag '+(i+1)+' van '+state.steps;
   if(state.mode==='mosaic')return 'Rij '+(i+1)+' van '+state.steps;
   if(state.withBase)return i===0?'Voetplaat':'Laag '+i+' van '+(state.steps-1);
   return 'Laag '+(i+1)+' van '+state.steps;
@@ -801,13 +1258,17 @@ function renderStepUi(){
   const r=$('stepRange');r.max=Math.max(0,state.steps-1);r.value=state.step;
   $('stepTitle').textContent='Stap '+(state.step+1)+' / '+state.steps+' · '+stepLabel(state.step);
   const wrap=$('stepWrap');
-  renderBuild($('stepCanvas'),{width:Math.max(180,wrap.clientWidth-24),maxHeight:460,upto:state.step,highlight:state.step});
+  if(state.mode==='3d'){
+    renderPlan($('stepCanvas'),state.step,{width:Math.max(180,wrap.clientWidth-24),maxHeight:520});
+    const stp=state.step;loadThree().then(ok=>{const v=ok&&getViewer('step3d');if(v&&state.mode==='3d')v.setModel(payload(stp,stp));});
+  }else renderBuild($('stepCanvas'),{width:Math.max(180,wrap.clientWidth-24),maxHeight:460,upto:state.step,highlight:state.step});
   const list=stepParts(state.step);
   $('stepIntro').textContent=stepIntro(state.step);
   $('stepList').innerHTML=list.map(g=>`<li><span class="sw" style="background:${COLORS[g.color].hex}"></span><span class="qty">${g.positions.length}×</span><span>${g.name} · ${COLORS[g.color].nl}<br><span class="pos">positie ${g.positions.join(', ')}</span></span></li>`).join('');
   $('prev').disabled=state.step<=0;$('next').disabled=state.step>=state.steps-1;
 }
 function stepIntro(i){
+  if(state.mode==='3d')return 'Bovenaanzicht van laag '+(i+1)+'. De voorkant van het model is onderaan; lichte vakjes zijn de laag eronder. Positie = rij (letter) + kolom (cijfer), van linksboven tot rechtsonder.';
   if(state.mode==='mosaic')return 'Leg rij '+(i+1)+' van boven, van links naar rechts. Positie = nop vanaf de linkerrand.';
   if(state.withBase&&i===0)return 'Leg de platen naast elkaar als voetplaat. De volgende laag verbindt ze.';
   const d=state.depth===2?'Zet de stenen op de middelste twee noppenrijen van de voetplaat.':'Zet de stenen op de tweede noppenrij van de voetplaat.';
@@ -818,19 +1279,28 @@ function stepParts(i){
   const m=new Map();
   for(const p of state.pieces){if(p.step!==i)continue;const pi=partInfo(p,state.depth),k=pi.id+'|'+p.color;
     if(!m.has(k))m.set(k,{name:pi.name,color:p.color,len:p.len,positions:[]});
-    m.get(k).positions.push(p.len>1?posOf(p)+'–'+(posOf(p)+p.len-1):String(posOf(p)));}
+    m.get(k).positions.push(p.kind==='b3'?pos3d(p,state.D):(p.len>1?posOf(p)+'–'+(posOf(p)+p.len-1):String(posOf(p))));}
   return [...m.values()].sort((a,b)=>b.len-a.len||a.color-b.color);
 }
 $('stepRange').oninput=e=>{state.step=+e.target.value;renderStepUi();};
 $('prev').onclick=()=>{if(state.step>0){state.step--;renderStepUi();}};
 $('next').onclick=()=>{if(state.step<state.steps-1){state.step++;renderStepUi();}};
 
-function usedColors(){const m=new Map();state.pieces.forEach(p=>{if(p.kind!=='base')m.set(p.color,(m.get(p.color)||0)+p.len);});return m;}
+function usedColors(){const m=new Map();state.pieces.forEach(p=>{if(p.kind!=='base')m.set(p.color,(m.get(p.color)||0)+(p.kind==='b3'?p.w*p.d:p.len));});return m;}
 function renderSummary(){
   const st=state,n=st.pieces.length,cols=usedColors().size;
   let html='',stats;
   const label=escapeHtml(st.spec.label||'Ontwerp');
-  if(st.mode==='mosaic'){
+  const cm=v=>v.toFixed(1).replace('.',',');
+  if(st.mode==='3d'){
+    stats=[[st.W+' × '+st.D+' × '+st.H,'breed × diep × lagen'],[n,'stenen'],[cols,'kleuren'],[cm(st.W*0.8)+' × '+cm(st.D*0.8)+' × '+cm(st.H*0.96+0.17),'cm (b × d × h)']];
+    const aiDesc=st.spec.type==='ai'&&st.spec.model.description?`<p><i>${escapeHtml(st.spec.model.description)}</i></p>`:'';
+    html=`<p><b>${label}</b> als 3D LEGO-model: ${st.W} noppen breed, ${st.D} noppen diep en ${st.H} lagen hoog, ongeveer ${cm(st.W*0.8)} × ${cm(st.D*0.8)} × ${cm(st.H*0.96+0.17)} cm. Je bouwt het met ${n} stenen in ${cols} kleuren.</p>${aiDesc}
+    <ul><li>Bouw laag voor laag van onder naar boven met het bovenaanzicht bij de bouwinstructie.</li>
+    <li>De stenen wisselen per laag van richting, zodat de lagen stevig in elkaar grijpen.</li>
+    ${$('interior').value==='fill'?'<li>Stenen die alleen aan de binnenkant zitten zijn in de vulkleur; stenen die ook aan de buitenkant komen krijgen de buitenkleur, zodat alles stevig in elkaar grijpt.</li>':''}</ul>`;
+    if(st.loose.size)html+=`<div class="msg warn show">⚠️ ${st.loose.size} ${st.loose.size===1?'steen zit':'stenen zitten'} niet vast aan de rest van het model (rood gestippeld in het bouwplan). Maak het model breder of dikker, kies een andere 3D-vorm of laat de AI het opnieuw ontwerpen.</div>`;
+  }else if(st.mode==='mosaic'){
     const bp=mosaicBaseplates(st.W,st.H);
     stats=[[st.W+' × '+st.H,'noppen'],[n,'onderdelen'],[cols,'kleuren'],[(st.W*0.8).toFixed(1).replace('.',',')+' × '+(st.H*0.8).toFixed(1).replace('.',','),'cm']];
     html=`<p><b>${label}</b> als plat LEGO-mozaïek van ${st.W} × ${st.H} noppen, ongeveer ${(st.W*0.8).toFixed(1).replace('.',',')} × ${(st.H*0.8).toFixed(1).replace('.',',')} cm. Je legt ${n} onderdelen in ${cols} kleuren op ${bp.qty>1?bp.qty+'× ':''}${bp.name.toLowerCase()}.</p>
@@ -867,7 +1337,9 @@ function renderParts(){
     const from=+e.target.dataset.from,to=+e.target.value;if(e.target.value==='')return;
     for(const k in state.swap)if(state.swap[k]===from)state.swap[k]=to;
     state.swap[from]=to;
-    state.grid=state.grid.map(r=>r.map(v=>v===from?to:v));rebuild(true);
+    if(state.mode==='3d'&&state.vox){const d=state.vox.data;for(let i=0;i<d.length;i++)if(d[i]===from)d[i]=to;}
+    else state.grid=state.grid.map(r=>r.map(v=>v===from?to:v));
+    rebuild(true);
   });
 }
 $('resetSwap').onclick=()=>{state.swap={};process();};
@@ -886,6 +1358,15 @@ $('print').onclick=()=>{
   if(!state.pieces.length)return;
   const pa=$('printArea'),tmp=document.createElement('canvas');
   const img=(o)=>{renderBuild(tmp,Object.assign({width:640,maxHeight:520,dpr:2,showLoose:false},o));return tmp.toDataURL('image/png');};
+  if(state.mode==='3d'){
+    const snap=viewers.view3d?viewers.view3d.snapshot():'';
+    let h3=`<h1>LEGO Bouwer – ${escapeHtml(state.spec.label||'')}</h1>${$('summary').innerHTML}${snap?`<img src="${snap}">`:''}<h2>Boodschappenlijst</h2>${$('partsTable').outerHTML}<h2>Bouwinstructie</h2>`;
+    for(let i=0;i<state.steps;i++){
+      renderPlan(tmp,i,{width:640,maxHeight:560,dpr:2});
+      h3+=`<div class="pstep"><h3>Stap ${i+1} · ${stepLabel(i)}</h3><img src="${tmp.toDataURL('image/png')}" style="max-height:120mm"><ul>${stepParts(i).map(g=>`<li>${g.positions.length}× ${g.name} · ${COLORS[g.color].nl} — ${g.positions.join(', ')}</li>`).join('')}</ul></div>`;
+    }
+    pa.innerHTML=h3;setTimeout(()=>window.print(),300);return;
+  }
   let h=`<h1>LEGO Bouwer – ${escapeHtml(state.spec.label||'')}</h1>${$('summary').innerHTML}<img src="${img({})}"><h2>Boodschappenlijst</h2>${$('partsTable').outerHTML}<h2>Bouwinstructie</h2>`;
   for(let i=0;i<state.steps;i++){
     h+=`<div class="pstep"><h3>Stap ${i+1} · ${stepLabel(i)}</h3><img src="${img({upto:i,highlight:i})}" style="max-height:${state.mode==='mosaic'?'90mm':'110mm'}"><ul>${stepParts(i).map(g=>`<li>${g.positions.length}× ${g.name} · ${COLORS[g.color].nl} — positie ${g.positions.join(', ')}</li>`).join('')}</ul></div>`;
@@ -920,10 +1401,10 @@ $('preview').addEventListener('pointermove',e=>{if(painting)paintAt(e);});
 ['pointerup','pointercancel'].forEach(t=>$('preview').addEventListener(t,()=>{painting=false;}));
 
 function escapeHtml(s){return String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));}
-let rt=0;window.addEventListener('resize',()=>{clearTimeout(rt);rt=setTimeout(()=>{if(state.pieces.length){renderPreview();renderStepUi();}},150);});
+let rt=0;window.addEventListener('resize',()=>{clearTimeout(rt);rt=setTimeout(()=>{if(state.pieces.length){if(state.mode!=='3d')renderPreview();renderStepUi();}},150);});
 applyModeUi();
 }
-if(typeof module!=='undefined')module.exports={COLORS,C,parseDescription,splitRun,buildStanding,buildMosaic,findLoose,aggregateParts,toBrickLinkXml,toCsv,trimGrid,FIG_TEMPLATE,partInfo,mosaicBaseplates,EMOJI};
+if(typeof module!=='undefined')module.exports={inflateGrid,voxelizeModel,sanitizeModel,packVoxels,trimVox,fillInterior,restrictColors,colorByName,pos3d,rowLabel,aiSystemPrompt,aiUserPrompt,COLORS,C,parseDescription,splitRun,buildStanding,buildMosaic,findLoose,aggregateParts,toBrickLinkXml,toCsv,trimGrid,FIG_TEMPLATE,partInfo,mosaicBaseplates,EMOJI};
 </script>
 </body>
 </html>
