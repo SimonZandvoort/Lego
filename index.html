@@ -1,0 +1,929 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>LEGO Bouwer – van foto of beschrijving naar bouwplan</title>
+<style>
+  :root{--rood:#D01012;--geel:#FFCF00;--blauw:#0055BF;--ink:#1d2330;--muted:#5b6475;--line:#e3e6ec;--bg:#f5f6f8;--card:#fff;}
+  *{box-sizing:border-box}
+  body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;color:var(--ink);background:var(--bg);font-size:15px}
+  header{background:var(--rood);color:#fff;padding:14px 22px;display:flex;align-items:center;gap:14px}
+  header .logo{display:grid;grid-template-columns:repeat(2,14px);gap:3px;background:var(--geel);padding:5px;border-radius:5px}
+  header .logo i{width:14px;height:14px;border-radius:50%;background:#e6b800;box-shadow:inset 0 -2px 0 rgba(0,0,0,.15)}
+  header h1{font-size:22px;margin:0;letter-spacing:.3px}
+  header p{margin:2px 0 0;opacity:.9;font-size:13px}
+  .layout{display:grid;grid-template-columns:360px minmax(0,1fr);gap:16px;padding:16px;max-width:1500px;margin:0 auto}
+  .col{display:flex;flex-direction:column;gap:16px;min-width:0}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px}
+  .card h2{font-size:16px;margin:0 0 12px;display:flex;align-items:center;gap:8px}
+  .card h2 .num{background:var(--geel);color:var(--ink);border-radius:50%;width:24px;height:24px;display:inline-grid;place-items:center;font-size:13px}
+  .tabs{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-bottom:12px}
+  .tabs button{padding:9px;border:1px solid var(--line);background:#fafbfc;border-radius:8px;cursor:pointer;font-weight:600;color:var(--muted)}
+  .tabs button.active{background:var(--blauw);color:#fff;border-color:var(--blauw)}
+  .drop{border:2px dashed #c4cad4;border-radius:10px;padding:18px;text-align:center;color:var(--muted);cursor:pointer;background:#fafbfc}
+  .drop.over{border-color:var(--blauw);background:#eef4ff}
+  textarea{width:100%;min-height:80px;border:1px solid var(--line);border-radius:8px;padding:10px;font:inherit;resize:vertical}
+  label.row{display:flex;justify-content:space-between;align-items:center;gap:10px;margin:9px 0;font-size:14px}
+  label.row span.v{color:var(--muted);font-variant-numeric:tabular-nums;min-width:70px;text-align:right}
+  select,input[type=number]{font:inherit;padding:6px 8px;border:1px solid var(--line);border-radius:7px;background:#fff;max-width:190px}
+  input[type=range]{flex:1;accent-color:var(--blauw)}
+  .btn{display:inline-flex;align-items:center;gap:6px;padding:9px 14px;border-radius:8px;border:1px solid var(--line);background:#fff;cursor:pointer;font-weight:600;font:inherit;font-weight:600}
+  .btn.primary{background:var(--blauw);color:#fff;border-color:var(--blauw)}
+  .btn.red{background:var(--rood);color:#fff;border-color:var(--rood)}
+  .btn:disabled{opacity:.5;cursor:default}
+  .btns{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+  .hint{font-size:12.5px;color:var(--muted);line-height:1.45}
+  .msg{font-size:13px;padding:8px 10px;border-radius:8px;margin-top:10px;display:none}
+  .msg.show{display:block}
+  .msg.err{background:#fdecec;color:#8a1010}
+  .msg.ok{background:#eaf6ec;color:#1d5e2a}
+  .msg.warn{background:#fff6d6;color:#6b5200}
+  details{margin-top:10px}
+  summary{cursor:pointer;font-weight:600;font-size:13.5px}
+  fieldset{border:1px solid var(--line);border-radius:10px;padding:6px 12px 10px;margin:10px 0}
+  legend{font-weight:700;font-size:13px;color:var(--muted);padding:0 4px}
+  .only-standing,.only-mosaic{display:none}
+  body.m-standing .only-standing{display:block}
+  body.m-mosaic .only-mosaic{display:block}
+  label.only-standing,label.only-mosaic{display:none}
+  body.m-standing label.only-standing,body.m-mosaic label.only-mosaic{display:flex}
+  .canvasWrap{width:100%;overflow:auto;display:flex;justify-content:center;background:repeating-conic-gradient(#f0f2f5 0 25%,#fff 0 50%) 0 0/20px 20px;border-radius:10px;padding:12px;min-height:120px}
+  canvas{display:block;touch-action:none}
+  .toolbar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:10px}
+  .seg{display:inline-flex;border:1px solid var(--line);border-radius:8px;overflow:hidden}
+  .seg button{border:0;background:#fff;padding:7px 11px;cursor:pointer;font:inherit;font-size:13px}
+  .seg button.active{background:var(--ink);color:#fff}
+  .palette{display:flex;flex-wrap:wrap;gap:4px;margin-top:6px}
+  .palette button{width:22px;height:22px;border-radius:5px;border:1px solid rgba(0,0,0,.25);cursor:pointer;padding:0}
+  .palette button.active{outline:3px solid var(--ink);outline-offset:1px}
+  .summary{line-height:1.55}
+  .summary ul{margin:6px 0 0 18px;padding:0}
+  .stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin:10px 0}
+  .stat{background:#f4f6f9;border-radius:9px;padding:9px 10px}
+  .stat b{display:block;font-size:20px}
+  .stat span{font-size:12px;color:var(--muted)}
+  .stepNav{display:flex;align-items:center;gap:10px;margin-bottom:10px;flex-wrap:wrap}
+  .stepNav input[type=range]{min-width:140px}
+  .stepTitle{font-weight:700}
+  .stepGrid{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(220px,1fr);gap:14px;align-items:start}
+  .stepList{list-style:none;margin:0;padding:0}
+  .stepList li{display:flex;gap:9px;align-items:flex-start;padding:8px 0;border-bottom:1px solid var(--line);font-size:14px}
+  .sw{display:inline-block;width:16px;height:16px;border-radius:4px;border:1px solid rgba(0,0,0,.3);flex:0 0 auto;vertical-align:-3px}
+  .qty{font-weight:800;min-width:30px}
+  .pos{color:var(--muted);font-size:12.5px}
+  table{width:100%;border-collapse:collapse;font-size:14px}
+  th,td{text-align:left;padding:7px 8px;border-bottom:1px solid var(--line);vertical-align:middle}
+  th{font-size:12.5px;color:var(--muted);font-weight:700;background:#fafbfc;position:sticky;top:0}
+  td.n{text-align:right;font-weight:700;font-variant-numeric:tabular-nums}
+  .tableWrap{max-height:460px;overflow:auto;border:1px solid var(--line);border-radius:10px}
+  .twoCol{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:14px}
+  #exportBox{font-family:ui-monospace,Menlo,monospace;font-size:12px;min-height:120px;margin-top:8px}
+  .thumb{max-width:110px;max-height:110px;border-radius:8px;border:1px solid var(--line);display:none}
+  .empty{color:var(--muted);text-align:center;padding:30px 10px}
+  #printArea{display:none}
+  @media (max-width:980px){.layout{grid-template-columns:1fr}.stepGrid,.twoCol{grid-template-columns:1fr}.stats{grid-template-columns:repeat(2,minmax(0,1fr))}}
+  @media print{
+    body{background:#fff}
+    body>*:not(#printArea){display:none!important}
+    #printArea{display:block}
+    #printArea img{max-width:100%;max-height:150mm}
+    .pstep{page-break-inside:avoid;border-bottom:1px solid #ccc;padding:8px 0}
+    .pstep h3{margin:0 0 6px;font-size:15px}
+    .pstep ul{margin:4px 0 0 18px;font-size:12.5px}
+    #printArea table{font-size:12px}
+  }
+</style>
+</head>
+<body class="m-standing">
+<header>
+  <div class="logo"><i></i><i></i><i></i><i></i></div>
+  <div><h1>LEGO Bouwer</h1><p>Van foto of beschrijving naar LEGO-figuur, met bouwinstructie per stap en een boodschappenlijst met steentjes</p></div>
+</header>
+
+<div class="layout" id="app">
+  <div class="col">
+    <section class="card">
+      <h2><span class="num">1</span>Kies je ontwerp</h2>
+      <div class="tabs">
+        <button id="tabPhoto" class="active">📷 Foto</button>
+        <button id="tabText">✏️ Beschrijving</button>
+      </div>
+      <div id="panePhoto">
+        <div class="drop" id="drop">Klik om een foto te kiezen<br><span class="hint">of sleep een afbeelding hierheen (jpg, png, heic als je browser het ondersteunt)</span></div>
+        <input type="file" id="file" accept="image/*" hidden>
+        <p class="hint">Tip: een foto met een rustige, effen achtergrond geeft het mooiste figuur. Zet ‘Achtergrond verwijderen’ aan voor een los figuur.</p>
+      </div>
+      <div id="paneText" style="display:none">
+        <textarea id="desc" placeholder="Beschrijf wat je wilt bouwen…"></textarea>
+        <div class="btns"><button class="btn primary" id="btnDesc">Maak bouwwerk</button></div>
+        <details>
+          <summary>Wat begrijpt de bouwer?</summary>
+          <div class="hint" id="wordHelp"></div>
+        </details>
+      </div>
+      <div style="display:flex;gap:10px;align-items:center;margin-top:10px">
+        <img id="thumb" class="thumb" alt="Bronafbeelding">
+        <div id="srcLabel" class="hint"></div>
+      </div>
+      <div id="msg" class="msg"></div>
+    </section>
+
+    <section class="card">
+      <h2><span class="num">2</span>Instellingen</h2>
+      <label class="row">Soort bouwwerk
+        <select id="mode">
+          <option value="standing">Staand figuur (stenen)</option>
+          <option value="mosaic">Mozaïek (plat, op grondplaat)</option>
+        </select>
+      </label>
+      <label class="row">Breedte <input type="range" id="width" min="6" max="48" step="1" value="24"><span class="v" id="widthV"></span></label>
+
+      <label class="row only-standing">Dikte
+        <select id="depth"><option value="1">1 nop (stenen 1×N)</option><option value="2">2 noppen (stenen 2×N, steviger)</option></select>
+      </label>
+      <label class="row only-standing">Voetplaat <input type="checkbox" id="base" checked style="margin-left:auto"></label>
+      <label class="row only-standing">Kleur voetplaat <select id="baseColor"></select></label>
+
+      <label class="row only-mosaic">Onderdelen
+        <select id="ptype">
+          <option value="tileopt">Tegels 1×1 t/m 1×8 (glad, minste stukjes)</option>
+          <option value="tile">Tegels 1×1 (glad)</option>
+          <option value="round">Ronde tegels 1×1 (LEGO Art-stijl)</option>
+          <option value="plateopt">Plaatjes 1×1 t/m 1×8 (met noppen)</option>
+        </select>
+      </label>
+      <label class="row only-mosaic">Achtergrondkleur <select id="bgColor"></select></label>
+
+      <fieldset>
+        <legend>Kleuren</legend>
+        <label class="row">Kleurenset
+          <select id="palette">
+            <option value="all">Alle gangbare kleuren (41)</option>
+            <option value="basic">Basiskleuren (15, makkelijk te vinden)</option>
+            <option value="gray">Zwart-wit en grijs (4)</option>
+          </select>
+        </label>
+        <label class="row">Max. kleuren <input type="range" id="maxColors" min="2" max="41" value="41"><span class="v" id="maxColorsV"></span></label>
+        <label class="row">Kleur per nop
+          <select id="sampling">
+            <option value="auto">Automatisch</option>
+            <option value="average">Gemiddelde (foto's)</option>
+            <option value="dominant">Meest voorkomend (strakke vlakken)</option>
+          </select>
+        </label>
+      </fieldset>
+
+      <fieldset>
+        <legend>Foto bijwerken</legend>
+        <label class="row">Achtergrond verwijderen <input type="checkbox" id="bgRemove" checked style="margin-left:auto"></label>
+        <label class="row">Gevoeligheid <input type="range" id="tol" min="5" max="120" value="40"><span class="v" id="tolV"></span></label>
+        <label class="row">Helderheid <input type="range" id="bright" min="-50" max="50" value="0"><span class="v" id="brightV"></span></label>
+        <label class="row">Contrast <input type="range" id="contrast" min="-50" max="60" value="0"><span class="v" id="contrastV"></span></label>
+        <label class="row">Verzadiging <input type="range" id="sat" min="0" max="200" value="100"><span class="v" id="satV"></span></label>
+      </fieldset>
+      <label class="row">10% reserve op de boodschappenlijst <input type="checkbox" id="reserve" style="margin-left:auto"></label>
+      <p class="hint">Let op: als je instellingen wijzigt, wordt het ontwerp opnieuw berekend en gaan handmatige tekenaanpassingen verloren.</p>
+    </section>
+  </div>
+
+  <div class="col">
+    <section class="card">
+      <h2><span class="num">3</span>Jouw LEGO-ontwerp</h2>
+      <div class="toolbar">
+        <div class="seg" id="toolSeg">
+          <button data-tool="view" class="active">👀 Bekijken</button>
+          <button data-tool="paint">🖌️ Tekenen</button>
+          <button data-tool="erase">🧽 Gum</button>
+        </div>
+        <span class="hint" id="toolHint">Kies ‘Tekenen’ om noppen met de hand aan te passen.</span>
+      </div>
+      <div class="palette" id="paintPalette" style="display:none"></div>
+      <div class="canvasWrap" id="previewWrap"><div class="empty" id="emptyState">Kies een foto of maak een beschrijving om te beginnen.</div><canvas id="preview" style="display:none"></canvas></div>
+      <div class="stats" id="stats"></div>
+      <div class="summary" id="summary"></div>
+    </section>
+
+    <section class="card">
+      <h2><span class="num">4</span>Bouwinstructie</h2>
+      <div class="stepNav">
+        <button class="btn" id="prev">◀</button>
+        <input type="range" id="stepRange" min="0" max="0" value="0">
+        <button class="btn" id="next">▶</button>
+        <span class="stepTitle" id="stepTitle"></span>
+      </div>
+      <div class="stepGrid">
+        <div class="canvasWrap" id="stepWrap"><canvas id="stepCanvas"></canvas></div>
+        <div>
+          <div class="hint" id="stepIntro" style="margin-bottom:6px"></div>
+          <ul class="stepList" id="stepList"></ul>
+        </div>
+      </div>
+    </section>
+
+    <section class="card">
+      <h2><span class="num">5</span>Boodschappenlijst steentjes</h2>
+      <div class="twoCol">
+        <div>
+          <div class="tableWrap"><table id="partsTable"></table></div>
+        </div>
+        <div>
+          <div class="tableWrap" style="max-height:300px"><table id="colorTable"></table></div>
+          <div class="btns">
+            <button class="btn" id="resetSwap">Kleurwissels herstellen</button>
+          </div>
+          <div class="btns">
+            <button class="btn primary" id="copyXml">Kopieer BrickLink-lijst (XML)</button>
+            <button class="btn" id="copyCsv">Kopieer als tabel (CSV)</button>
+            <button class="btn red" id="print">🖨️ Print bouwboekje</button>
+          </div>
+          <textarea id="exportBox" readonly placeholder="Hier verschijnt de lijst om te kopiëren."></textarea>
+          <p class="hint">BrickLink: ga naar <b>Wanted → Upload</b>, plak de XML en maak er een verlanglijst van. Daarna toont BrickLink welke winkels alles leveren. Controleer of elk onderdeel in de gekozen kleur bestaat; niet elke combinatie wordt gemaakt.</p>
+        </div>
+      </div>
+    </section>
+  </div>
+</div>
+
+<div id="printArea"></div>
+
+<script>
+'use strict';
+/* ====================== DATA ====================== */
+function hexToRgb(h){h=h.replace('#','');return [parseInt(h.slice(0,2),16),parseInt(h.slice(2,4),16),parseInt(h.slice(4,6),16)];}
+function rgbToLab(r,g,b){
+  let R=r/255,G=g/255,B=b/255;
+  R=R>0.04045?Math.pow((R+0.055)/1.055,2.4):R/12.92;
+  G=G>0.04045?Math.pow((G+0.055)/1.055,2.4):G/12.92;
+  B=B>0.04045?Math.pow((B+0.055)/1.055,2.4):B/12.92;
+  let X=(R*0.4124+G*0.3576+B*0.1805)/0.95047,Y=(R*0.2126+G*0.7152+B*0.0722),Z=(R*0.0193+G*0.1192+B*0.9505)/1.08883;
+  const f=t=>t>0.008856?Math.cbrt(t):(7.787*t+16/116);
+  X=f(X);Y=f(Y);Z=f(Z);
+  return [116*Y-16,500*(X-Y),200*(Y-Z)];
+}
+const COLORS=[
+ ['Wit','White',1,'#F4F4F4',1],['Lichtgrijs','Light Bluish Gray',86,'#A0A5A9',1],['Donkergrijs','Dark Bluish Gray',85,'#6C6E68',1],['Zwart','Black',11,'#212121',1],
+ ['Rood','Red',5,'#C91A09',1],['Donkerrood','Dark Red',59,'#720E0F',0],['Koraal','Coral',220,'#FF698F',0],
+ ['Oranje','Orange',4,'#FE8A18',1],['Donkeroranje','Dark Orange',68,'#A95500',0],['Lichtoranje','Bright Light Orange',110,'#F8BB3D',0],
+ ['Geel','Yellow',3,'#F2CD37',1],['Lichtgeel','Bright Light Yellow',103,'#FFF03A',0],
+ ['Limoen','Lime',34,'#BBE90B',1],['Geelgroen','Yellowish Green',158,'#DFEEA5',0],['Felgroen','Bright Green',36,'#4B9F4A',0],['Groen','Green',6,'#237841',1],['Donkergroen','Dark Green',80,'#184632',0],['Olijfgroen','Olive Green',155,'#9B9A5A',0],['Zandgroen','Sand Green',48,'#A0BCAC',0],
+ ['Lichtaqua','Light Aqua',152,'#ADC3C0',0],['Donkerturquoise','Dark Turquoise',39,'#008F9B',0],['Middel azuur','Medium Azure',156,'#36AEBF',1],['Donker azuur','Dark Azure',153,'#078BC9',0],
+ ['Lichtblauw','Bright Light Blue',105,'#9FC3E9',0],['Middelblauw','Medium Blue',42,'#5A93DB',0],['Blauw','Blue',7,'#0055BF',1],['Zandblauw','Sand Blue',55,'#6074A1',0],['Donkerblauw','Dark Blue',63,'#0A3463',1],
+ ['Lavendel','Lavender',154,'#E1D5ED',0],['Middel lavendel','Medium Lavender',157,'#AC78BA',0],['Donkerpaars','Dark Purple',89,'#3F3691',1],['Magenta','Magenta',71,'#923978',0],['Donkerroze','Dark Pink',47,'#C870A0',1],['Lichtroze','Bright Pink',104,'#E4ADC8',0],
+ ['Licht nougat','Light Nougat',90,'#F6D7B3',0],['Nougat','Nougat',28,'#D09168',0],['Middel nougat','Medium Nougat',150,'#AA7D55',0],
+ ['Zandbeige','Tan',2,'#E4CD9E',1],['Donker zandbeige','Dark Tan',69,'#958A73',0],['Roodbruin','Reddish Brown',88,'#582A12',1],['Donkerbruin','Dark Brown',120,'#352100',0]
+].map(([nl,bl,id,hex,basic],i)=>({i,nl,bl,id,hex,basic:!!basic,rgb:hexToRgb(hex),lab:null}));
+COLORS.forEach(c=>{c.lab=rgbToLab(c.rgb[0],c.rgb[1],c.rgb[2]);});
+const C=name=>COLORS.findIndex(c=>c.bl===name);
+const PALETTES={
+  all:COLORS.map(c=>c.i),
+  basic:COLORS.filter(c=>c.basic).map(c=>c.i),
+  gray:['White','Light Bluish Gray','Dark Bluish Gray','Black'].map(C)
+};
+const PART={
+  brick1:{1:'3005',2:'3004',3:'3622',4:'3010',6:'3009',8:'3008'},
+  brick2:{2:'3003',3:'3002',4:'3001',6:'2456',8:'3007'},
+  plate:{1:'3024',2:'3023',3:'3623',4:'3710',6:'3666',8:'3460'},
+  tile:{1:'3070b',2:'3069b',3:'63864',4:'2431',6:'6636',8:'4162'},
+  base4:{4:'3031',6:'3032',8:'3035',10:'3030',12:'3029'}
+};
+
+/* ====================== BESCHRIJVING ====================== */
+const COLOR_WORDS={
+ wit:'White',witte:'White',white:'White',zwart:'Black',zwarte:'Black',black:'Black',
+ grijs:'Light Bluish Gray',grijze:'Light Bluish Gray',lichtgrijs:'Light Bluish Gray',lichtgrijze:'Light Bluish Gray',gray:'Light Bluish Gray',grey:'Light Bluish Gray',zilver:'Light Bluish Gray',zilveren:'Light Bluish Gray',
+ donkergrijs:'Dark Bluish Gray',donkergrijze:'Dark Bluish Gray',antraciet:'Dark Bluish Gray',
+ rood:'Red',rode:'Red',red:'Red',donkerrood:'Dark Red',donkerrode:'Dark Red',bordeaux:'Dark Red',koraal:'Coral',
+ oranje:'Orange',orange:'Orange',donkeroranje:'Dark Orange',ros:'Dark Orange',rossig:'Dark Orange',rossige:'Dark Orange',
+ geel:'Yellow',gele:'Yellow',yellow:'Yellow',lichtgeel:'Bright Light Yellow',lichtgele:'Bright Light Yellow',goud:'Bright Light Orange',gouden:'Bright Light Orange',
+ groen:'Green',groene:'Green',green:'Green',lichtgroen:'Bright Green',lichtgroene:'Bright Green',donkergroen:'Dark Green',donkergroene:'Dark Green',limoen:'Lime',limoengroen:'Lime',limoengroene:'Lime',olijfgroen:'Olive Green',olijfgroene:'Olive Green',mint:'Sand Green',mintgroen:'Sand Green',mintgroene:'Sand Green',
+ blauw:'Blue',blauwe:'Blue',blue:'Blue',lichtblauw:'Bright Light Blue',lichtblauwe:'Bright Light Blue',donkerblauw:'Dark Blue',donkerblauwe:'Dark Blue',marineblauw:'Dark Blue',marineblauwe:'Dark Blue',navy:'Dark Blue',
+ turquoise:'Dark Turquoise',azuur:'Medium Azure',hemelsblauw:'Medium Azure',hemelsblauwe:'Medium Azure',
+ paars:'Dark Purple',paarse:'Dark Purple',purple:'Dark Purple',lila:'Medium Lavender',lavendel:'Lavender',magenta:'Magenta',
+ roze:'Dark Pink',pink:'Dark Pink',lichtroze:'Bright Pink',
+ bruin:'Reddish Brown',bruine:'Reddish Brown',brown:'Reddish Brown',donkerbruin:'Dark Brown',donkerbruine:'Dark Brown',lichtbruin:'Medium Nougat',lichtbruine:'Medium Nougat',
+ beige:'Tan',zand:'Tan',zandkleurig:'Tan',zandkleurige:'Tan',blond:'Tan',blonde:'Tan'
+};
+const FIG_WORDS=['poppetje','poppetjes','popje','minifig','minifiguur','minifigure','mannetje','vrouwtje','persoon','mens','mezelf','ikzelf','medewerker','collega','jongen','meisje','man','vrouw','kind','papa','mama','opa','oma','kerel','dame','heer'];
+const FIG_PARTS={
+ H:['haar','haren','kapsel','haartjes','krullen'],
+ T:['shirt','t-shirt','tshirt','trui','jas','jasje','hoodie','blouse','top','vest','overhemd','polo','jurk','bovenlijf','shirtje','sweater','colbert','jack'],
+ A:['mouwen','armen'],
+ P:['broek','broekje','jeans','spijkerbroek','benen','rok','legging','short','korte'],
+ F:['schoenen','laarzen','sneakers','voeten','sokken','schoen'],
+ S:['huid','gezicht','hoofd','handen','huidskleur'],
+ X:['pet','petje','hoed','muts','helm','cap'],
+ E:['ogen']
+};
+const FIG_TEMPLATE=[
+'.....HHHHHH.....','...HHHHHHHHHH...','...HSSSSSSSSH...','...SSEESSEESS...','...SSEESSEESS...','...SSSSSSSSSS...',
+'...SMSSSSSSMS...','...SSMMMMMMSS...','....SSSSSSSS....','......SSSS......','..TTTTTTTTTTTT..','.ATTTTTTTTTTTTA.',
+'.ATTTTTTTTTTTTA.','AATTTTTTTTTTTTAA','AA.TTTTTTTTTT.AA','SS.TTTTTTTTTT.SS','SS.PPPPPPPPPP.SS','...PPPPPPPPPP...',
+'...PPPP..PPPP...','...PPPP..PPPP...','...PPPP..PPPP...','...PPPP..PPPP...','..FFFFF..FFFFF..'];
+const EMOJI=[
+ [['kat','poes','kitten','cat'],'🐱'],[['hond','puppy','dog','hondje'],'🐶'],[['konijn','haas','bunny'],'🐰'],[['beer','teddybeer','bear'],'🐻'],[['ijsbeer'],'🐻‍❄️'],[['panda'],'🐼'],[['koala'],'🐨'],
+ [['vos','fox'],'🦊'],[['leeuw','lion'],'🦁'],[['tijger','tiger'],'🐯'],[['koe','cow'],'🐮'],[['varken','big','pig'],'🐷'],[['kikker','frog'],'🐸'],[['aap','monkey'],'🐵'],
+ [['kip','haan','chicken'],'🐔'],[['kuiken'],'🐥'],[['pinguin','penguin'],'🐧'],[['uil','owl'],'🦉'],[['eend','eendje','duck'],'🦆'],[['vogel','bird'],'🐦'],[['papegaai'],'🦜'],[['flamingo'],'🦩'],
+ [['vis','fish'],'🐟'],[['tropische'],'🐠'],[['dolfijn','dolphin'],'🐬'],[['walvis','whale'],'🐳'],[['haai','shark'],'🦈'],[['octopus','inktvis'],'🐙'],[['krab'],'🦀'],
+ [['schildpad','turtle'],'🐢'],[['slang','snake'],'🐍'],[['draak','dragon'],'🐉'],[['dinosaurus','dino','trex','t-rex'],'🦖'],[['eenhoorn','unicorn'],'🦄'],[['paard','pony','horse'],'🐴'],
+ [['olifant','elephant'],'🐘'],[['giraf','giraffe'],'🦒'],[['zebra'],'🦓'],[['muis','mouse'],'🐭'],[['hamster','cavia'],'🐹'],[['egel'],'🦔'],[['luiaard'],'🦥'],[['wolf'],'🐺'],
+ [['vlinder','butterfly'],'🦋'],[['bij','bijtje','bee'],'🐝'],[['lieveheersbeestje'],'🐞'],[['spin'],'🕷️'],[['slak'],'🐌'],
+ [['hart','hartje','liefde','heart'],'❤️'],[['ster','sterretje','star'],'⭐'],[['maan','moon'],'🌙'],[['zon','sun'],'☀️'],[['wolk','cloud'],'☁️'],[['regenboog','rainbow'],'🌈'],[['bliksem'],'⚡'],
+ [['sneeuwpop','snowman'],'⛄'],[['sneeuwvlok'],'❄️'],[['kerstboom','christmas'],'🎄'],[['kerstman','santa'],'🎅'],[['cadeau','cadeautje','kado','gift'],'🎁'],[['pompoen','halloween'],'🎃'],
+ [['boom','tree'],'🌳'],[['palmboom'],'🌴'],[['cactus'],'🌵'],[['bloem','flower'],'🌸'],[['roos','rose'],'🌹'],[['zonnebloem'],'🌻'],[['tulp','tulip'],'🌷'],[['paddenstoel','paddestoel'],'🍄'],[['klaver'],'🍀'],
+ [['appel','apple'],'🍎'],[['banaan','banana'],'🍌'],[['aardbei','strawberry'],'🍓'],[['peer'],'🍐'],[['druif','druiven'],'🍇'],[['ananas'],'🍍'],[['watermeloen','meloen'],'🍉'],[['kers','kersen'],'🍒'],[['citroen'],'🍋'],[['avocado'],'🥑'],[['wortel'],'🥕'],
+ [['ijsje','ijs'],'🍦'],[['taart','verjaardag','cake'],'🎂'],[['donut'],'🍩'],[['pizza'],'🍕'],[['hamburger','burger'],'🍔'],[['patat','friet','frietjes'],'🍟'],[['koffie','coffee'],'☕'],[['koekje'],'🍪'],
+ [['huis','huisje','house'],'🏠'],[['kasteel','castle'],'🏰'],[['auto','car'],'🚗'],[['politie','politieauto'],'🚓'],[['brandweer','brandweerauto'],'🚒'],[['ambulance'],'🚑'],[['vrachtwagen','truck'],'🚚'],[['bus'],'🚌'],
+ [['trein','train'],'🚂'],[['vliegtuig','plane'],'✈️'],[['raket','rocket'],'🚀'],[['boot','zeilboot','boat'],'⛵'],[['schip'],'🚢'],[['fiets','bike'],'🚲'],[['tractor','trekker'],'🚜'],[['helikopter'],'🚁'],[['racewagen','raceauto'],'🏎️'],
+ [['robot'],'🤖'],[['alien','buitenaards'],'👽'],[['ufo'],'🛸'],[['spook','ghost'],'👻'],[['schedel','doodshoofd'],'💀'],[['smiley','blij','lach','lachend'],'😀'],[['cool','zonnebril'],'😎'],[['kus'],'😘'],[['poep','drol'],'💩'],
+ [['voetbal','bal','football'],'⚽'],[['basketbal'],'🏀'],[['gitaar','guitar'],'🎸'],[['kroon','crown'],'👑'],[['diamant'],'💎'],[['ballon'],'🎈'],[['controller','gamen','game'],'🎮'],[['telefoon','mobiel'],'📱'],
+ [['laptop','computer'],'💻'],[['televisie','tv'],'📺'],[['koptelefoon'],'🎧'],[['vuurwerk'],'🎆'],[['anker'],'⚓'],[['sleutel'],'🔑'],[['lamp','lampje'],'💡'],[['bel'],'🔔'],[['trofee','beker'],'🏆'],[['medaille'],'🏅']
+];
+function normText(s){return s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'');}
+function tokenize(s){return normText(s).replace(/[,.;!?]/g,' , ').split(/[^a-z0-9,-]+/).filter(Boolean);}
+function matchWord(tok,key){
+  if(tok===key)return true;
+  if([key+'en',key+'s',key+'je',key+'tje',key+'jes',key+'tjes',key+'n',key+key.slice(-1)+'en'].includes(tok))return true;
+  return key.length>=6 && tok.startsWith(key);
+}
+function colorOf(tok){const n=COLOR_WORDS[tok];return n?C(n):-1;}
+function firstColor(toks){for(const t of toks){const c=colorOf(t);if(c>=0)return c;}return -1;}
+function isPartWord(t){for(const k in FIG_PARTS)if(FIG_PARTS[k].includes(t))return true;return false;}
+function parseFigure(toks){
+  const col={H:C('Reddish Brown'),S:C('Yellow'),E:C('Black'),M:C('Black'),T:C('Red'),A:-1,P:C('Blue'),F:-1,X:-1};
+  const set={};
+  if(toks.includes('coolblue')){col.T=C('Dark Azure');col.P=C('Dark Blue');}
+  toks.forEach((t,i)=>{
+    for(const k in FIG_PARTS){
+      if(!FIG_PARTS[k].includes(t))continue;
+      if(k==='S'){
+        const near=[toks[i-1],toks[i-2],toks[i+1]];
+        if(near.some(w=>w==='lichte'||w==='licht'||w==='realistisch'||w==='realistische'))col.S=C('Light Nougat');
+        else if(near.some(w=>w==='getinte'||w==='getint'))col.S=C('Medium Nougat');
+        else if(near.some(w=>w==='donkere'||w==='donker'))col.S=C('Reddish Brown');
+      }
+      let c=-1;
+      for(const j of [i-1,i-2]){if(j<0||toks[j]===','||isPartWord(toks[j]))break;c=colorOf(toks[j]);if(c>=0){if(j>0&&isPartWord(toks[j-1]))c=-1;break;}}
+      if(c<0)for(let j=i+1;j<=i+3&&j<toks.length;j++){if(toks[j]===','||isPartWord(toks[j]))break;const cc=colorOf(toks[j]);if(cc>=0){if(!isPartWord(toks[j+1]||''))c=cc;break;}}
+      if(k==='X'&&c<0)c=C('Red');
+      if(c>=0){col[k]=c;set[k]=true;}
+    }
+  });
+  if(toks.includes('kaal'))col.H=col.S;
+  if(col.A<0)col.A=col.T;
+  if(col.F<0)col.F=col.P;
+  const longHair=toks.some(t=>['meisje','vrouw','mama','oma','dame','vrouwtje'].includes(t))||/lang(e)? haar/.test(toks.join(' '));
+  return {col,longHair,hat:col.X>=0};
+}
+function parseDescription(text){
+  const raw=(text||'').trim();
+  if(!raw)return {type:'none'};
+  if(/^\s*tekst\s*:/i.test(raw)){
+    const t=raw.replace(/^\s*tekst\s*:\s*/i,'').replace(/["“”]/g,'').trim();
+    let c=firstColor(tokenize(t));
+    const words=t.split(/\s+/).filter(w=>colorOf(normText(w))<0);
+    return {type:'text',text:(words.join(' ')||t).slice(0,20),color:c>=0?c:C('Red'),label:'Tekst “'+t+'”'};
+  }
+  const toks=tokenize(raw);
+  if(toks.some(t=>FIG_WORDS.includes(t)))return Object.assign({type:'figure',label:'Poppetje'},parseFigure(toks));
+  const found=[];
+  for(const tk of toks){
+    if(colorOf(tk)>=0)continue;
+    for(const [keys,em] of EMOJI){if(keys.some(k=>matchWord(tk,k))){if(!found.includes(em))found.push(em);break;}}
+    if(found.length>=3)break;
+  }
+  if(found.length)return {type:'emoji',emojis:found,label:raw.slice(0,60)};
+  return {type:'none'};
+}
+
+/* ====================== BOUWLOGICA ====================== */
+function splitRun(L,start,prev,lens){
+  const dp=new Array(L+1).fill(Infinity),ch=new Array(L+1).fill(0);dp[0]=0;
+  for(let i=1;i<=L;i++){
+    for(const len of lens){
+      if(len>i||dp[i-len]===Infinity)continue;
+      let c=dp[i-len]+1+(len===1?0.4:0)+(len===3?0.1:0);
+      if(i<L&&prev&&prev.has(start+i))c+=2.5;
+      if(c<dp[i]){dp[i]=c;ch[i]=len;}
+    }
+  }
+  if(dp[L]===Infinity)return null;
+  const out=[];let i=L;while(i>0){out.push(ch[i]);i-=ch[i];}
+  return out.reverse();
+}
+function buildStanding(grid,withBase,baseColor){
+  const H=grid.length,W=grid[0].length,pieces=[],lens=[8,6,4,3,2,1];
+  let prevSeams=new Set(),step=withBase?1:0,layer0Seams=null;
+  for(let y=H-1;y>=0;y--){
+    const row=grid[y],seams=new Set();let any=false,x=0;
+    while(x<W){
+      if(row[x]<0){x++;continue;}
+      const c=row[x];let e=x;while(e<W&&row[e]===c)e++;
+      let px=x;
+      for(const L of splitRun(e-x,x,prevSeams,lens)){pieces.push({x:px,y,len:L,color:c,kind:'brick',step});seams.add(px);seams.add(px+L);px+=L;}
+      any=true;x=e;
+    }
+    if(layer0Seams===null&&any)layer0Seams=seams;
+    prevSeams=seams;
+    if(any)step++;
+  }
+  let baseStart=0,baseEnd=W;
+  if(withBase){
+    baseStart=-1;baseEnd=W+1;if((baseEnd-baseStart)%2)baseEnd++;
+    const parts=splitRun(baseEnd-baseStart,baseStart,layer0Seams||new Set(),[12,10,8,6,4,2]);
+    let px=baseStart;
+    for(const L of parts){pieces.unshift({x:px,y:H,len:L,color:baseColor,kind:'base',step:0});px+=L;}
+    pieces.sort((a,b)=>b.y-a.y||a.x-b.x);
+  }
+  return {pieces,steps:step,xmin:baseStart,xmax:baseEnd};
+}
+function findLoose(pieces){
+  const byY=new Map();
+  pieces.forEach((p,i)=>{p.id=i;if(!byY.has(p.y))byY.set(p.y,[]);byY.get(p.y).push(p);});
+  const adj=pieces.map(()=>[]);
+  for(const [y,list] of byY){
+    const below=byY.get(y+1);if(!below)continue;
+    for(const a of list)for(const b of below)if(a.x<b.x+b.len&&b.x<a.x+a.len){adj[a.id].push(b.id);adj[b.id].push(a.id);}
+  }
+  const maxY=Math.max(...pieces.map(p=>p.y));
+  const seen=new Uint8Array(pieces.length),st=[];
+  pieces.forEach(p=>{if(p.y===maxY){seen[p.id]=1;st.push(p.id);}});
+  while(st.length){const a=st.pop();for(const b of adj[a])if(!seen[b]){seen[b]=1;st.push(b);}}
+  const loose=new Set();pieces.forEach(p=>{if(!seen[p.id])loose.add(p.id);});
+  return loose;
+}
+function buildMosaic(grid,ptype){
+  const H=grid.length,W=grid[0].length,pieces=[];
+  const lens=(ptype==='tileopt'||ptype==='plateopt')?[8,6,4,3,2,1]:[1];
+  for(let y=0;y<H;y++){
+    let x=0;const row=grid[y];
+    while(x<W){const c=row[x];let e=x;while(e<W&&row[e]===c)e++;let px=x;
+      for(const L of splitRun(e-x,x,null,lens)){pieces.push({x:px,y,len:L,color:c,kind:ptype,step:y});px+=L;}
+      x=e;}
+  }
+  return {pieces,steps:H,xmin:0,xmax:W};
+}
+function partInfo(p,depth){
+  switch(p.kind){
+    case 'brick':
+      if(depth===2)return p.len===1?{id:'3004',name:'Steen 1 x 2 (dwars)'}:{id:PART.brick2[p.len],name:'Steen 2 x '+p.len};
+      return {id:PART.brick1[p.len],name:'Steen 1 x '+p.len};
+    case 'base':return p.len===2?{id:'3020',name:'Plaat 2 x 4 (dwars)'}:{id:PART.base4[p.len],name:'Plaat 4 x '+p.len};
+    case 'plateopt':return {id:PART.plate[p.len],name:'Plaat 1 x '+p.len};
+    case 'tile':case 'tileopt':return {id:PART.tile[p.len],name:'Tegel 1 x '+p.len};
+    case 'round':return {id:'98138',name:'Tegel rond 1 x 1'};
+  }
+  return {id:'?',name:'?'};
+}
+function mosaicBaseplates(W,H){
+  if(W<=32&&H<=32)return {id:'3811',name:'Grondplaat 32 x 32',qty:1};
+  if(W<=48&&H<=48)return {id:'4186',name:'Grondplaat 48 x 48',qty:1};
+  return {id:'91405',name:'Plaat 16 x 16',qty:Math.ceil(W/16)*Math.ceil(H/16)};
+}
+function aggregateParts(pieces,depth,reserve,extra){
+  const m=new Map();
+  for(const p of pieces){const pi=partInfo(p,depth),k=pi.id+'|'+p.color;
+    if(!m.has(k))m.set(k,{id:pi.id,name:pi.name,color:p.color,qty:0,len:p.len,kind:p.kind});m.get(k).qty++;}
+  let rows=[...m.values()];
+  if(reserve)rows.forEach(r=>{if(r.kind!=='base')r.qty+=Math.max(1,Math.ceil(r.qty*0.1));});
+  if(extra)rows.push(Object.assign({len:99,kind:'baseplate'},extra));
+  rows.sort((a,b)=>(a.color===b.color?0:COLORS[a.color].nl.localeCompare(COLORS[b.color].nl))||a.name.localeCompare(b.name,'nl',{numeric:true}));
+  return rows;
+}
+function toBrickLinkXml(rows){
+  return '<INVENTORY>\n'+rows.map(r=>`  <ITEM>\n    <ITEMTYPE>P</ITEMTYPE>\n    <ITEMID>${r.id}</ITEMID>\n    <COLOR>${COLORS[r.color].id}</COLOR>\n    <MINQTY>${r.qty}</MINQTY>\n  </ITEM>`).join('\n')+'\n</INVENTORY>';
+}
+function toCsv(rows){
+  return 'Onderdeel;Onderdeelnummer;Kleur;BrickLink-kleur;BrickLink-kleurnummer;Aantal\n'+rows.map(r=>[r.name,r.id,COLORS[r.color].nl,COLORS[r.color].bl,COLORS[r.color].id,r.qty].join(';')).join('\n');
+}
+
+/* ====================== BEELDVERWERKING ====================== */
+function makeMatcher(idxList){
+  const labs=idxList.map(i=>COLORS[i].lab),cache=new Int16Array(32768).fill(-1);
+  return (r,g,b)=>{
+    const key=((r>>3)<<10)|((g>>3)<<5)|(b>>3);let v=cache[key];if(v>=0)return v;
+    const L=rgbToLab((r>>3)*8+4,(g>>3)*8+4,(b>>3)*8+4);let best=0,bd=1e9;
+    for(let j=0;j<labs.length;j++){const a=labs[j],d=(L[0]-a[0])**2+(L[1]-a[1])**2+(L[2]-a[2])**2;if(d<bd){bd=d;best=j;}}
+    v=idxList[best];cache[key]=v;return v;
+  };
+}
+function adjustPixels(d,bright,contrast,sat){
+  if(!bright&&!contrast&&sat===100)return;
+  const cv=contrast*2.55,cf=(259*(cv+255))/(255*(259-cv)),s=sat/100,bb=bright*2.55;
+  for(let o=0;o<d.length;o+=4){
+    let r=cf*(d[o]+bb-128)+128,g=cf*(d[o+1]+bb-128)+128,b=cf*(d[o+2]+bb-128)+128;
+    const l=0.299*r+0.587*g+0.114*b;
+    d[o]=l+(r-l)*s;d[o+1]=l+(g-l)*s;d[o+2]=l+(b-l)*s;
+  }
+}
+function removeBackground(d,w,h,tol){
+  const border=[];
+  for(let x=0;x<w;x++){border.push(x,(h-1)*w+x);}
+  for(let y=0;y<h;y++){border.push(y*w,y*w+w-1);}
+  const cnt=new Map(),keyOf=o=>((d[o]>>4)<<8)|((d[o+1]>>4)<<4)|(d[o+2]>>4);
+  for(const p of border){const o=p*4;if(d[o+3]<128)continue;const k=keyOf(o);cnt.set(k,(cnt.get(k)||0)+1);}
+  if(!cnt.size)return;
+  let bk=0,bc=-1;cnt.forEach((c,k)=>{if(c>bc){bc=c;bk=k;}});
+  let rr=0,gg=0,b2=0,n=0;
+  for(const p of border){const o=p*4;if(d[o+3]>=128&&keyOf(o)===bk){rr+=d[o];gg+=d[o+1];b2+=d[o+2];n++;}}
+  const ref=[rr/n,gg/n,b2/n],t2=tol*tol,seen=new Uint8Array(w*h),st=[];
+  const near=p=>{const o=p*4;if(d[o+3]<128)return true;const a=d[o]-ref[0],b=d[o+1]-ref[1],c=d[o+2]-ref[2];return a*a+b*b+c*c<=t2;};
+  const push=p=>{if(!seen[p]){seen[p]=1;if(near(p))st.push(p);}};
+  for(const p of border)push(p);
+  while(st.length){const p=st.pop();d[p*4+3]=0;const x=p%w;
+    if(x>0)push(p-1);if(x<w-1)push(p+1);if(p>=w)push(p-w);if(p<w*(h-1))push(p+w);}
+}
+function sampleGrid(d,pw,W,H,k,matcher,mode){
+  const grid=[],half=k*k/2;
+  for(let cy=0;cy<H;cy++){const row=[];
+    for(let cx=0;cx<W;cx++){
+      let n=0,r=0,g=0,b=0;const counts=mode==='dominant'?new Map():null;
+      for(let yy=0;yy<k;yy++){const py=cy*k+yy;
+        for(let xx=0;xx<k;xx++){const o=(py*pw+cx*k+xx)*4;if(d[o+3]<128)continue;n++;
+          if(counts){const m=matcher(d[o],d[o+1],d[o+2]);counts.set(m,(counts.get(m)||0)+1);}else{r+=d[o];g+=d[o+1];b+=d[o+2];}}}
+      if(n<half){row.push(-1);continue;}
+      if(counts){let best=-1,bc=-1;counts.forEach((c,m)=>{if(c>bc){bc=c;best=m;}});row.push(best);}
+      else row.push(matcher(Math.round(r/n),Math.round(g/n),Math.round(b/n)));
+    }
+    grid.push(row);}
+  return grid;
+}
+function trimGrid(grid){
+  let top=0,bot=grid.length-1,left=Infinity,right=-1;
+  const rowEmpty=r=>r.every(v=>v<0);
+  while(top<=bot&&rowEmpty(grid[top]))top++;
+  while(bot>=top&&rowEmpty(grid[bot]))bot--;
+  if(top>bot)return null;
+  for(let y=top;y<=bot;y++)grid[y].forEach((v,x)=>{if(v>=0){left=Math.min(left,x);right=Math.max(right,x);}});
+  return grid.slice(top,bot+1).map(r=>r.slice(left,right+1));
+}
+function shade(hex,pct){
+  const [r,g,b]=hexToRgb(hex),t=pct<0?0:255,p=Math.abs(pct)/100;
+  const f=v=>Math.round(v+(t-v)*p);
+  return `rgb(${f(r)},${f(g)},${f(b)})`;
+}
+function isLight(hex){const [r,g,b]=hexToRgb(hex);return 0.299*r+0.587*g+0.114*b>150;}
+
+/* ====================== UI ====================== */
+if(typeof document!=='undefined'&&document.getElementById('app')){
+const $=id=>document.getElementById(id);
+const state={spec:null,mode:'standing',grid:null,pieces:[],loose:new Set(),steps:0,xmin:0,xmax:0,swap:{},tool:'view',paintColor:C('Red'),step:0,rows:[],geom:null};
+
+function colorOptions(sel,def){sel.innerHTML=COLORS.map(c=>`<option value="${c.i}"${c.i===def?' selected':''}>${c.nl} (${c.bl})</option>`).join('');}
+colorOptions($('baseColor'),C('Dark Bluish Gray'));
+colorOptions($('bgColor'),C('White'));
+
+$('wordHelp').innerHTML=
+ '<p><b>Poppetje:</b> gebruik woorden als <i>poppetje, mannetje, meisje, medewerker</i> en geef kleuren voor <i>haar, shirt/trui/jas, broek, schoenen, pet/hoed</i>. Ook <i>kaal, lang haar, lichte huid</i> en <i>coolblue</i> werken.</p>'+
+ '<p><b>Tekst of naam:</b> begin met <i>tekst:</i> gevolgd door de woorden, eventueel met een kleur.</p>'+
+ '<p><b>Onderwerpen</b> (maximaal 3 tegelijk): '+EMOJI.map(e=>e[0][0]+' '+e[1]).join(', ')+'.</p>'+
+ '<p><b>Kleurwoorden:</b> '+Object.keys(COLOR_WORDS).filter(w=>!/e$/.test(w)||w==='oranje'||w==='roze'||w==='beige').join(', ')+'.</p>';
+
+function showMsg(text,kind){const m=$('msg');m.textContent=text;m.className='msg show '+(kind||'ok');}
+function hideMsg(){$('msg').className='msg';}
+
+/* tabs */
+$('tabPhoto').onclick=()=>{$('tabPhoto').classList.add('active');$('tabText').classList.remove('active');$('panePhoto').style.display='';$('paneText').style.display='none';};
+$('tabText').onclick=()=>{$('tabText').classList.add('active');$('tabPhoto').classList.remove('active');$('paneText').style.display='';$('panePhoto').style.display='none';};
+
+/* foto */
+const drop=$('drop');
+drop.onclick=()=>$('file').click();
+$('file').onchange=e=>{if(e.target.files[0])loadFile(e.target.files[0]);};
+drop.addEventListener('dragover',e=>{e.preventDefault();drop.classList.add('over');});
+drop.addEventListener('dragleave',()=>drop.classList.remove('over'));
+drop.addEventListener('drop',e=>{e.preventDefault();drop.classList.remove('over');const f=e.dataTransfer.files[0];if(f)loadFile(f);});
+function loadFile(f){
+  const url=URL.createObjectURL(f),img=new Image();
+  img.onload=()=>{
+    const sc=Math.min(1,1200/Math.max(img.width,img.height));
+    const cv=document.createElement('canvas');cv.width=Math.round(img.width*sc);cv.height=Math.round(img.height*sc);
+    cv.getContext('2d').drawImage(img,0,0,cv.width,cv.height);
+    URL.revokeObjectURL(url);
+    state.spec={type:'photo',canvas:cv,label:f.name.replace(/\.[^.]+$/,'')};
+    state.swap={};hideMsg();process();
+  };
+  img.onerror=()=>showMsg('Deze afbeelding kan je browser niet openen. Probeer een JPG of PNG.','err');
+  img.src=url;
+}
+
+/* beschrijving */
+$('btnDesc').onclick=()=>{
+  const spec=parseDescription($('desc').value);
+  if(spec.type==='none'){showMsg('Ik herken geen onderwerp in je beschrijving. Bekijk ‘Wat begrijpt de bouwer?’ of begin met “tekst:”.','err');return;}
+  state.spec=spec;state.swap={};hideMsg();
+  const mode=$('mode').value;
+  if(spec.type==='figure')setWidth(mode==='mosaic'?16:16);
+  if(spec.type==='text')setWidth(mode==='mosaic'?Math.min(96,Math.max(16,Math.ceil(spec.text.length*7/16)*16)):Math.min(48,Math.max(12,spec.text.length*7)));
+  process();
+};
+$('desc').addEventListener('keydown',e=>{if(e.key==='Enter'&&(e.metaKey||e.ctrlKey))$('btnDesc').click();});
+
+function makeSourceCanvas(spec,mode){
+  if(spec.type==='photo')return spec.canvas;
+  const cv=document.createElement('canvas'),ctx=cv.getContext('2d');
+  if(spec.type==='emoji'){
+    const S=256,n=spec.emojis.length;cv.width=S*n;cv.height=S;
+    ctx.font=Math.round(S*0.82)+'px "Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif';
+    ctx.textAlign='center';ctx.textBaseline='middle';
+    spec.emojis.forEach((em,i)=>ctx.fillText(em,S*i+S/2,S*0.55));
+    return cropTransparent(cv);
+  }
+  if(spec.type==='figure'){
+    const t=FIG_TEMPLATE.map(r=>r.split(''));
+    if(spec.longHair)for(let y=2;y<=9;y++){t[y][2]='H';t[y][13]='H';}
+    if(spec.hat){for(let y=0;y<=1;y++)t[y]=t[y].map(v=>v==='H'?'X':v);t[2][2]='X';t[2][13]='X';for(let x=3;x<=12;x++)if(t[2][x]==='H')t[2][x]='X';}
+    const cw=20,chh=mode==='mosaic'?20:24;cv.width=16*cw;cv.height=t.length*chh;
+    t.forEach((row,y)=>row.forEach((v,x)=>{if(v==='.')return;const ci=spec.col[v];if(ci==null||ci<0)return;ctx.fillStyle=COLORS[ci].hex;ctx.fillRect(x*cw,y*chh,cw,chh);}));
+    return cv;
+  }
+  if(spec.type==='text'){
+    const font='900 160px "Arial Black","Helvetica Neue",Arial,sans-serif';
+    ctx.font=font;const w=Math.ceil(ctx.measureText(spec.text).width)+20;
+    cv.width=w;cv.height=220;ctx.font=font;ctx.fillStyle=COLORS[spec.color].hex;ctx.textBaseline='middle';ctx.fillText(spec.text,10,115);
+    return cropTransparent(cv);
+  }
+}
+function cropTransparent(cv){
+  const d=cv.getContext('2d').getImageData(0,0,cv.width,cv.height).data;
+  let x0=cv.width,y0=cv.height,x1=-1,y1=-1;
+  for(let y=0;y<cv.height;y++)for(let x=0;x<cv.width;x++)if(d[(y*cv.width+x)*4+3]>40){if(x<x0)x0=x;if(x>x1)x1=x;if(y<y0)y0=y;if(y>y1)y1=y;}
+  if(x1<0)return null;
+  const o=document.createElement('canvas');o.width=x1-x0+1;o.height=y1-y0+1;
+  o.getContext('2d').drawImage(cv,x0,y0,o.width,o.height,0,0,o.width,o.height);return o;
+}
+
+/* instellingen */
+function setWidth(v){$('width').value=v;updateLabels();}
+function applyModeUi(){
+  const mode=$('mode').value;state.mode=mode;
+  document.body.classList.toggle('m-standing',mode==='standing');
+  document.body.classList.toggle('m-mosaic',mode==='mosaic');
+  const w=$('width');
+  if(mode==='mosaic'){w.min=16;w.max=96;w.step=16;if(+w.value%16)w.value=Math.max(16,Math.round(w.value/16)*16);}
+  else{w.min=6;w.max=48;w.step=1;if(+w.value>48)w.value=48;}
+  updateLabels();
+}
+function updateLabels(){
+  $('widthV').textContent=$('width').value+' noppen';
+  const mc=+$('maxColors').value,pl=PALETTES[$('palette').value].length;
+  $('maxColorsV').textContent=mc>=pl?'alle ('+pl+')':mc;
+  $('tolV').textContent=$('tol').value;$('brightV').textContent=$('bright').value;$('contrastV').textContent=$('contrast').value;$('satV').textContent=$('sat').value+'%';
+}
+let timer=null;
+function schedule(){updateLabels();clearTimeout(timer);timer=setTimeout(process,180);}
+['width','maxColors','tol','bright','contrast','sat'].forEach(id=>$(id).addEventListener('input',schedule));
+['depth','base','baseColor','ptype','bgColor','palette','sampling','bgRemove'].forEach(id=>$(id).addEventListener('change',schedule));
+$('mode').addEventListener('change',()=>{$('bgRemove').checked=$('mode').value==='standing';applyModeUi();schedule();});
+$('reserve').addEventListener('change',()=>{renderParts();});
+
+/* verwerken */
+function process(){
+  if(!state.spec)return;
+  const mode=$('mode').value;state.mode=mode;
+  const src=makeSourceCanvas(state.spec,mode);
+  if(!src){showMsg('Dit onderwerp kon je browser niet tekenen. Probeer een ander woord.','err');return;}
+  const isPhoto=state.spec.type==='photo';
+  $('thumb').src=src.toDataURL();$('thumb').style.display='block';
+  $('srcLabel').innerHTML='<b>'+escapeHtml(state.spec.label||'')+'</b>';
+  const W=+$('width').value,a=src.height/src.width;
+  let H,fit;
+  if(mode==='mosaic'){fit=isPhoto?'cover':'contain';H=fit==='cover'?Math.max(16,Math.round(W*a/16)*16):Math.max(16,Math.ceil(W*a/16)*16);H=Math.min(H,128);}
+  else{fit='stretch';H=Math.min(120,Math.max(1,Math.round(W*a/1.2)));}
+  const k=Math.max(2,Math.min(8,Math.floor(Math.sqrt(350000/(W*H)))));
+  const pw=W*k,ph=H*k,work=document.createElement('canvas');work.width=pw;work.height=ph;
+  const ctx=work.getContext('2d',{willReadFrequently:true});
+  ctx.imageSmoothingEnabled=isPhoto;
+  if(fit==='stretch')ctx.drawImage(src,0,0,pw,ph);
+  else if(fit==='cover'){
+    const ta=H/W;let sw=src.width,sh=src.height,sx=0,sy=0;
+    if(a>ta){sh=src.width*ta;sy=(src.height-sh)/2;}else{sw=src.height/ta;sx=(src.width-sw)/2;}
+    ctx.drawImage(src,sx,sy,sw,sh,0,0,pw,ph);
+  }else{
+    const sc=Math.min(pw/src.width,ph/src.height),dw=src.width*sc,dh=src.height*sc;
+    const dx=Math.round((W-dw/k)/2)*k,dy=Math.round((H-dh/k)/2)*k;
+    ctx.drawImage(src,dx,dy,dw,dh);
+  }
+  const img=ctx.getImageData(0,0,pw,ph),d=img.data;
+  adjustPixels(d,+$('bright').value,+$('contrast').value,+$('sat').value);
+  if(isPhoto&&$('bgRemove').checked)removeBackground(d,pw,ph,+$('tol').value);
+  let pal=PALETTES[$('palette').value].slice();
+  let smode=$('sampling').value;if(smode==='auto')smode=isPhoto?'average':'dominant';
+  let grid=sampleGrid(d,pw,W,H,k,makeMatcher(pal),smode);
+  const maxC=+$('maxColors').value;
+  if(maxC<pal.length){
+    const cnt=new Map();grid.forEach(r=>r.forEach(v=>{if(v>=0)cnt.set(v,(cnt.get(v)||0)+1);}));
+    if(cnt.size>maxC){pal=[...cnt.entries()].sort((x,y)=>y[1]-x[1]).slice(0,maxC).map(e=>e[0]);grid=sampleGrid(d,pw,W,H,k,makeMatcher(pal),smode);}
+  }
+  grid=grid.map(r=>r.map(v=>(v>=0&&state.swap[v]!=null)?state.swap[v]:v));
+  if(mode==='mosaic'){const bg=+$('bgColor').value;grid=grid.map(r=>r.map(v=>v<0?bg:v));}
+  else{
+    grid=trimGrid(grid);
+    if(!grid){showMsg('Na het verwijderen van de achtergrond bleef er niets over. Zet de gevoeligheid lager of zet ‘Achtergrond verwijderen’ uit.','err');return;}
+  }
+  state.grid=grid;state.step=0;
+  rebuild();
+}
+function rebuild(keepStep){
+  const g=state.grid;if(!g)return;
+  state.H=g.length;state.W=g[0].length;
+  state.withBase=state.mode==='standing'&&$('base').checked;
+  state.depth=+$('depth').value;
+  const res=state.mode==='mosaic'?buildMosaic(g,$('ptype').value):buildStanding(g,state.withBase,+$('baseColor').value);
+  state.pieces=res.pieces;state.steps=res.steps;state.xmin=res.xmin;state.xmax=res.xmax;
+  state.loose=state.mode==='standing'&&state.pieces.length?findLoose(state.pieces):new Set();
+  if(!keepStep)state.step=0;
+  state.step=Math.min(state.step,state.steps-1);
+  $('emptyState').style.display='none';$('preview').style.display='block';
+  renderPreview();renderSummary();renderStepUi();renderParts();
+}
+
+/* tekenen */
+function renderBuild(cv,o){
+  const st=state,mosaic=st.mode==='mosaic',cols=st.xmax-st.xmin;
+  const dpr=o.dpr||Math.min(2,window.devicePixelRatio||1);
+  let s,ch,top;
+  if(mosaic){s=Math.min(o.width/cols,o.maxHeight/st.H);ch=s;top=0;}
+  else{const hu=0.25+st.H*1.2+(st.withBase?0.4:0);s=Math.min(o.width/cols,o.maxHeight/hu);ch=1.2*s;top=0.25*s;}
+  const cssW=Math.ceil(cols*s),cssH=Math.ceil(mosaic?st.H*s:top+st.H*ch+(st.withBase?0.4*s:0));
+  cv.width=Math.max(1,Math.round(cssW*dpr));cv.height=Math.max(1,Math.round(cssH*dpr));cv.style.width=cssW+'px';cv.style.height=cssH+'px';
+  const ctx=cv.getContext('2d');ctx.setTransform(dpr,0,0,dpr,0,0);ctx.clearRect(0,0,cssW,cssH);
+  const upto=o.upto==null?Infinity:o.upto,hl=o.highlight==null?-1:o.highlight,lw=Math.max(0.6,s*0.05);
+  if(mosaic){
+    ctx.fillStyle='#8f9592';ctx.fillRect(0,0,cssW,cssH);
+    if(s>=5){ctx.fillStyle='#a3a9a6';for(let y=0;y<st.H;y++)for(let x=0;x<st.W;x++){ctx.beginPath();ctx.arc((x+0.5)*s,(y+0.5)*s,s*0.3,0,6.283);ctx.fill();}}
+  }
+  for(const p of st.pieces){
+    if(p.step>upto)continue;
+    const col=COLORS[p.color].hex,alpha=(hl>=0&&p.step<hl)?0.45:1,isHl=p.step===hl,loose=st.loose.has(p.id);
+    ctx.globalAlpha=alpha;
+    if(mosaic){
+      const x=(p.x-st.xmin)*s,y=p.y*s,w=p.len*s;
+      if(p.kind==='round'){ctx.fillStyle=col;ctx.beginPath();ctx.arc(x+s/2,y+s/2,s*0.46,0,6.283);ctx.fill();ctx.strokeStyle=shade(col,-30);ctx.lineWidth=lw;ctx.stroke();}
+      else{
+        ctx.fillStyle=col;ctx.fillRect(x+0.4,y+0.4,w-0.8,s-0.8);
+        ctx.strokeStyle=shade(col,-30);ctx.lineWidth=lw;ctx.strokeRect(x+lw/2,y+lw/2,w-lw,s-lw);
+        if(p.kind==='plateopt'&&s>=5){for(let i=0;i<p.len;i++){ctx.beginPath();ctx.arc(x+(i+0.5)*s,y+s/2,s*0.3,0,6.283);ctx.fillStyle=shade(col,8);ctx.fill();ctx.strokeStyle=shade(col,-25);ctx.stroke();}}
+        else if(s>=6){ctx.fillStyle='rgba(255,255,255,.22)';ctx.fillRect(x+lw,y+lw,w-2*lw,Math.max(1,s*0.1));}
+      }
+      ctx.globalAlpha=1;
+      if(isHl){ctx.strokeStyle='#000';ctx.lineWidth=2.5;ctx.strokeRect(x+1,y+1,w-2,s-2);ctx.strokeStyle='#FFCF00';ctx.lineWidth=1.2;ctx.strokeRect(x+1,y+1,w-2,s-2);}
+    }else{
+      const isBase=p.kind==='base',h=isBase?0.4*s:ch,x=(p.x-st.xmin)*s,y=isBase?top+st.H*ch:top+p.y*ch,w=p.len*s;
+      const sh=Math.max(1,0.17*s);
+      for(let i=0;i<p.len;i++){const sx=x+(i+0.22)*s;ctx.fillStyle=shade(col,-6);ctx.fillRect(sx,y-sh,0.56*s,sh);ctx.strokeStyle=shade(col,-35);ctx.lineWidth=lw;ctx.strokeRect(sx,y-sh,0.56*s,sh);}
+      ctx.fillStyle=col;ctx.fillRect(x,y,w,h);
+      ctx.fillStyle='rgba(255,255,255,.18)';ctx.fillRect(x,y,w,Math.max(1,h*0.12));
+      ctx.fillStyle='rgba(0,0,0,.10)';ctx.fillRect(x,y+h*0.85,w,h*0.15);
+      ctx.strokeStyle=shade(col,-40);ctx.lineWidth=lw;ctx.strokeRect(x+lw/2,y+lw/2,w-lw,h-lw);
+      ctx.globalAlpha=1;
+      if(isHl){ctx.strokeStyle='#000';ctx.lineWidth=2.5;ctx.strokeRect(x+1,y+1,w-2,h-2);ctx.strokeStyle='#FFCF00';ctx.lineWidth=1.2;ctx.strokeRect(x+1,y+1,w-2,h-2);}
+      if(loose&&o.showLoose!==false){ctx.setLineDash([4,3]);ctx.strokeStyle='#ff0000';ctx.lineWidth=2;ctx.strokeRect(x+1,y+1,w-2,h-2);ctx.setLineDash([]);}
+    }
+  }
+  ctx.globalAlpha=1;
+  if(mosaic&&o.grid16!==false&&st.W>16){ctx.strokeStyle='rgba(0,0,0,.35)';ctx.lineWidth=1;ctx.setLineDash([3,3]);
+    for(let x=16;x<st.W;x+=16){ctx.beginPath();ctx.moveTo(x*s,0);ctx.lineTo(x*s,cssH);ctx.stroke();}
+    for(let y=16;y<st.H;y+=16){ctx.beginPath();ctx.moveTo(0,y*s);ctx.lineTo(cssW,y*s);ctx.stroke();}ctx.setLineDash([]);}
+  return {s,ch,top};
+}
+function renderPreview(){
+  const wrap=$('previewWrap'),w=Math.max(200,wrap.clientWidth-24);
+  state.geom=renderBuild($('preview'),{width:w,maxHeight:620});
+}
+function stepLabel(i){
+  if(state.mode==='mosaic')return 'Rij '+(i+1)+' van '+state.steps;
+  if(state.withBase)return i===0?'Voetplaat':'Laag '+i+' van '+(state.steps-1);
+  return 'Laag '+(i+1)+' van '+state.steps;
+}
+function posOf(p){return p.x-state.xmin+1;}
+function renderStepUi(){
+  const r=$('stepRange');r.max=Math.max(0,state.steps-1);r.value=state.step;
+  $('stepTitle').textContent='Stap '+(state.step+1)+' / '+state.steps+' · '+stepLabel(state.step);
+  const wrap=$('stepWrap');
+  renderBuild($('stepCanvas'),{width:Math.max(180,wrap.clientWidth-24),maxHeight:460,upto:state.step,highlight:state.step});
+  const list=stepParts(state.step);
+  $('stepIntro').textContent=stepIntro(state.step);
+  $('stepList').innerHTML=list.map(g=>`<li><span class="sw" style="background:${COLORS[g.color].hex}"></span><span class="qty">${g.positions.length}×</span><span>${g.name} · ${COLORS[g.color].nl}<br><span class="pos">positie ${g.positions.join(', ')}</span></span></li>`).join('');
+  $('prev').disabled=state.step<=0;$('next').disabled=state.step>=state.steps-1;
+}
+function stepIntro(i){
+  if(state.mode==='mosaic')return 'Leg rij '+(i+1)+' van boven, van links naar rechts. Positie = nop vanaf de linkerrand.';
+  if(state.withBase&&i===0)return 'Leg de platen naast elkaar als voetplaat. De volgende laag verbindt ze.';
+  const d=state.depth===2?'Zet de stenen op de middelste twee noppenrijen van de voetplaat.':'Zet de stenen op de tweede noppenrij van de voetplaat.';
+  const first=(state.withBase&&i===1)||(!state.withBase&&i===0);
+  return (first&&state.withBase?d+' ':'')+'Positie = nop vanaf de linkerkant'+(state.withBase?' van de voetplaat':'')+'.';
+}
+function stepParts(i){
+  const m=new Map();
+  for(const p of state.pieces){if(p.step!==i)continue;const pi=partInfo(p,state.depth),k=pi.id+'|'+p.color;
+    if(!m.has(k))m.set(k,{name:pi.name,color:p.color,len:p.len,positions:[]});
+    m.get(k).positions.push(p.len>1?posOf(p)+'–'+(posOf(p)+p.len-1):String(posOf(p)));}
+  return [...m.values()].sort((a,b)=>b.len-a.len||a.color-b.color);
+}
+$('stepRange').oninput=e=>{state.step=+e.target.value;renderStepUi();};
+$('prev').onclick=()=>{if(state.step>0){state.step--;renderStepUi();}};
+$('next').onclick=()=>{if(state.step<state.steps-1){state.step++;renderStepUi();}};
+
+function usedColors(){const m=new Map();state.pieces.forEach(p=>{if(p.kind!=='base')m.set(p.color,(m.get(p.color)||0)+p.len);});return m;}
+function renderSummary(){
+  const st=state,n=st.pieces.length,cols=usedColors().size;
+  let html='',stats;
+  const label=escapeHtml(st.spec.label||'Ontwerp');
+  if(st.mode==='mosaic'){
+    const bp=mosaicBaseplates(st.W,st.H);
+    stats=[[st.W+' × '+st.H,'noppen'],[n,'onderdelen'],[cols,'kleuren'],[(st.W*0.8).toFixed(1).replace('.',',')+' × '+(st.H*0.8).toFixed(1).replace('.',','),'cm']];
+    html=`<p><b>${label}</b> als plat LEGO-mozaïek van ${st.W} × ${st.H} noppen, ongeveer ${(st.W*0.8).toFixed(1).replace('.',',')} × ${(st.H*0.8).toFixed(1).replace('.',',')} cm. Je legt ${n} onderdelen in ${cols} kleuren op ${bp.qty>1?bp.qty+'× ':''}${bp.name.toLowerCase()}.</p>
+    <ul><li>Werk rij voor rij van boven naar beneden; de gestippelde lijnen geven de grenzen van 16 × 16 noppen aan.</li>
+    ${bp.id==='91405'?'<li>Leg de platen van 16 × 16 tegen elkaar en verbind ze aan de onderkant met een paar extra platen.</li>':''}
+    <li>Lijm is niet nodig; druk elk onderdeel stevig aan.</li></ul>`;
+  }else{
+    const layers=st.withBase?st.steps-1:st.steps,wcm=((st.xmax-st.xmin)*0.8).toFixed(1).replace('.',','),hcm=(layers*0.96+(st.withBase?0.32:0)+0.17).toFixed(1).replace('.',',');
+    stats=[[st.W+' × '+layers,'noppen × lagen'],[n,'onderdelen'],[cols,'kleuren'],[wcm+' × '+hcm,'cm (b × h)']];
+    html=`<p><b>${label}</b> als staand LEGO-figuur: ${st.W} noppen breed, ${layers} lagen hoog en ${st.depth} ${st.depth===1?'nop':'noppen'} dik${st.withBase?', op een voetplaat van 4 noppen diep':''}. Afmeting ongeveer ${wcm} × ${hcm} cm.</p>
+    <ul><li>Bouw laag voor laag van onder naar boven. Bij de bouwinstructie zie je per laag welke steen op welke positie hoort.</li>
+    <li>De naden tussen stenen zijn zoveel mogelijk verspringend gelegd, zodat lagen elkaar vasthouden.</li>
+    ${st.depth===1?'<li>Een figuur van 1 nop dik is wat kwetsbaarder; kies 2 noppen voor een steviger figuur.</li>':''}</ul>`;
+    if(st.loose.size)html+=`<div class="msg warn show">⚠️ ${st.loose.size} ${st.loose.size===1?'steen hangt':'stenen hangen'} los (rood gestippeld): die zitten nergens aan vast. Vul met ‘Tekenen’ een verbinding in, verhoog de breedte of verlaag de gevoeligheid van de achtergrond.</div>`;
+  }
+  $('stats').innerHTML=stats.map(s=>`<div class="stat"><b>${s[0]}</b><span>${s[1]}</span></div>`).join('');
+  $('summary').innerHTML=html;
+}
+function currentRows(){
+  const extra=state.mode==='mosaic'?Object.assign({color:C('Light Bluish Gray')},mosaicBaseplates(state.W,state.H)):null;
+  return aggregateParts(state.pieces,state.depth,$('reserve').checked,extra);
+}
+function renderParts(){
+  if(!state.pieces.length)return;
+  const rows=state.rows=currentRows();
+  const total=rows.reduce((a,r)=>a+r.qty,0);
+  $('partsTable').innerHTML='<thead><tr><th>Kleur</th><th>Onderdeel</th><th>Nr.</th><th style="text-align:right">Aantal</th></tr></thead><tbody>'+
+    rows.map(r=>`<tr><td><span class="sw" style="background:${COLORS[r.color].hex}"></span> ${COLORS[r.color].nl}<br><span class="pos">${COLORS[r.color].bl} · BL ${COLORS[r.color].id}</span></td><td>${r.name}${r.kind==='baseplate'?'<br><span class="pos">kleur naar keuze</span>':''}</td><td>${r.id}</td><td class="n">${r.qty}</td></tr>`).join('')+
+    `</tbody><tfoot><tr><td colspan="3"><b>Totaal (${rows.length} soorten)</b></td><td class="n">${total}</td></tr></tfoot>`;
+  const used=[...usedColors().entries()].sort((a,b)=>b[1]-a[1]);
+  $('colorTable').innerHTML='<thead><tr><th>Kleur in ontwerp</th><th style="text-align:right">Noppen</th><th>Wissel naar</th></tr></thead><tbody>'+
+    used.map(([c,n])=>`<tr><td><span class="sw" style="background:${COLORS[c].hex}"></span> ${COLORS[c].nl}</td><td class="n">${n}</td><td><select data-from="${c}" class="swapSel"><option value="">—</option>${COLORS.map(x=>x.i===c?'':`<option value="${x.i}">${x.nl}</option>`).join('')}</select></td></tr>`).join('')+'</tbody>';
+  document.querySelectorAll('.swapSel').forEach(s=>s.onchange=e=>{
+    const from=+e.target.dataset.from,to=+e.target.value;if(e.target.value==='')return;
+    for(const k in state.swap)if(state.swap[k]===from)state.swap[k]=to;
+    state.swap[from]=to;
+    state.grid=state.grid.map(r=>r.map(v=>v===from?to:v));rebuild(true);
+  });
+}
+$('resetSwap').onclick=()=>{state.swap={};process();};
+function copyText(txt,label){
+  const box=$('exportBox');box.value=txt;box.focus();box.select();
+  const done=()=>showToast(label+' gekopieerd');
+  if(navigator.clipboard&&window.isSecureContext)navigator.clipboard.writeText(txt).then(done,()=>{document.execCommand('copy');done();});
+  else{document.execCommand('copy');done();}
+}
+function showToast(t){const b=$('copyXml').parentElement;let el=document.getElementById('toast');if(!el){el=document.createElement('span');el.id='toast';el.className='hint';el.style.alignSelf='center';b.appendChild(el);}el.textContent='✅ '+t;setTimeout(()=>{el.textContent='';},2500);}
+$('copyXml').onclick=()=>{if(state.rows.length)copyText(toBrickLinkXml(state.rows),'BrickLink-lijst');};
+$('copyCsv').onclick=()=>{if(state.rows.length)copyText(toCsv(state.rows),'Tabel');};
+
+/* print */
+$('print').onclick=()=>{
+  if(!state.pieces.length)return;
+  const pa=$('printArea'),tmp=document.createElement('canvas');
+  const img=(o)=>{renderBuild(tmp,Object.assign({width:640,maxHeight:520,dpr:2,showLoose:false},o));return tmp.toDataURL('image/png');};
+  let h=`<h1>LEGO Bouwer – ${escapeHtml(state.spec.label||'')}</h1>${$('summary').innerHTML}<img src="${img({})}"><h2>Boodschappenlijst</h2>${$('partsTable').outerHTML}<h2>Bouwinstructie</h2>`;
+  for(let i=0;i<state.steps;i++){
+    h+=`<div class="pstep"><h3>Stap ${i+1} · ${stepLabel(i)}</h3><img src="${img({upto:i,highlight:i})}" style="max-height:${state.mode==='mosaic'?'90mm':'110mm'}"><ul>${stepParts(i).map(g=>`<li>${g.positions.length}× ${g.name} · ${COLORS[g.color].nl} — positie ${g.positions.join(', ')}</li>`).join('')}</ul></div>`;
+  }
+  pa.innerHTML=h;setTimeout(()=>window.print(),300);
+};
+
+/* tekentools */
+document.querySelectorAll('#toolSeg button').forEach(b=>b.onclick=()=>{
+  document.querySelectorAll('#toolSeg button').forEach(x=>x.classList.remove('active'));b.classList.add('active');
+  state.tool=b.dataset.tool;$('paintPalette').style.display=state.tool==='paint'?'flex':'none';
+  $('toolHint').textContent=state.tool==='view'?'Kies ‘Tekenen’ om noppen met de hand aan te passen.':state.tool==='paint'?'Kies een kleur en klik of sleep over het ontwerp.':'Klik of sleep om noppen weg te halen.';
+  $('preview').style.cursor=state.tool==='view'?'default':'crosshair';
+});
+$('paintPalette').innerHTML=COLORS.map(c=>`<button title="${c.nl}" data-c="${c.i}" style="background:${c.hex}"></button>`).join('');
+function markPalette(){document.querySelectorAll('#paintPalette button').forEach(b=>b.classList.toggle('active',+b.dataset.c===state.paintColor));}
+document.querySelectorAll('#paintPalette button').forEach(b=>b.onclick=()=>{state.paintColor=+b.dataset.c;markPalette();});markPalette();
+let painting=false,raf=0;
+function paintAt(ev){
+  if(!state.grid||!state.geom)return;
+  const r=$('preview').getBoundingClientRect(),px=ev.clientX-r.left,py=ev.clientY-r.top,g=state.geom;
+  const x=Math.floor(px/g.s)+state.xmin,y=Math.floor((py-g.top)/g.ch);
+  if(y<0||y>=state.H||x<0||x>=state.W)return;
+  const v=state.tool==='erase'?(state.mode==='mosaic'?+$('bgColor').value:-1):state.paintColor;
+  if(state.grid[y][x]===v)return;
+  state.grid[y][x]=v;
+  if(state.mode==='standing'&&state.grid.every(row=>row.every(c=>c<0))){state.grid[y][x]=state.paintColor;return;}
+  if(!raf)raf=requestAnimationFrame(()=>{raf=0;rebuild(true);});
+}
+$('preview').addEventListener('pointerdown',e=>{if(state.tool==='view')return;painting=true;$('preview').setPointerCapture(e.pointerId);paintAt(e);});
+$('preview').addEventListener('pointermove',e=>{if(painting)paintAt(e);});
+['pointerup','pointercancel'].forEach(t=>$('preview').addEventListener(t,()=>{painting=false;}));
+
+function escapeHtml(s){return String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));}
+let rt=0;window.addEventListener('resize',()=>{clearTimeout(rt);rt=setTimeout(()=>{if(state.pieces.length){renderPreview();renderStepUi();}},150);});
+applyModeUi();
+}
+if(typeof module!=='undefined')module.exports={COLORS,C,parseDescription,splitRun,buildStanding,buildMosaic,findLoose,aggregateParts,toBrickLinkXml,toCsv,trimGrid,FIG_TEMPLATE,partInfo,mosaicBaseplates,EMOJI};
+</script>
+</body>
+</html>
