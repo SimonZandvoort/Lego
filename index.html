@@ -29,6 +29,8 @@
   label.row span.v{color:var(--muted);font-variant-numeric:tabular-nums;min-width:70px;text-align:right}
   input[type=text],input[type=password]{font:inherit;padding:6px 8px;border:1px solid var(--line);border-radius:7px;background:#fff;width:190px;max-width:60%}
   select,input[type=number]{font:inherit;padding:6px 8px;border:1px solid var(--line);border-radius:7px;background:#fff;max-width:190px}
+  .dimensions input[type=number]{width:6.5em}
+  .card,.stepGrid>*{min-width:0}
   input[type=range]{flex:1;accent-color:var(--blauw)}
   .btn{display:inline-flex;align-items:center;gap:6px;padding:9px 14px;border-radius:8px;border:1px solid var(--line);background:#fff;cursor:pointer;font-weight:600;font:inherit;font-weight:600}
   .btn.primary{background:var(--blauw);color:#fff;border-color:var(--blauw)}
@@ -57,9 +59,7 @@
   .viewer3d{width:100%;height:520px;border-radius:10px;background:linear-gradient(#f7f9fc,#e3e8f0);overflow:hidden;touch-action:none;position:relative}
   .viewer3d.small{height:260px;margin-bottom:10px}
   .viewer3d .empty{position:absolute;inset:0;display:grid;place-items:center}
-  details.ai{border:1px solid var(--line);border-radius:10px;padding:8px 12px;margin-top:12px;background:#fafbfc}
-  .btn.busy{opacity:.6;pointer-events:none}
-  .canvasWrap{width:100%;overflow:auto;display:flex;justify-content:center;background:repeating-conic-gradient(#f0f2f5 0 25%,#fff 0 50%) 0 0/20px 20px;border-radius:10px;padding:12px;min-height:120px}
+  .canvasWrap{width:100%;overflow:auto;display:flex;justify-content:flex-start;justify-content:safe center;background:repeating-conic-gradient(#f0f2f5 0 25%,#fff 0 50%) 0 0/20px 20px;border-radius:10px;padding:12px;min-height:120px}
   canvas{display:block;touch-action:none}
   .toolbar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:10px}
   .seg{display:inline-flex;border:1px solid var(--line);border-radius:8px;overflow:hidden}
@@ -109,7 +109,7 @@
 <body class="m-standing">
 <header>
   <div class="logo"><i></i><i></i><i></i><i></i></div>
-  <div><h1>LEGO Bouwer</h1><p>Van foto of beschrijving (met of zonder AI) naar LEGO-figuur, mozaïek of 3D-model, met bouwinstructie per stap en een boodschappenlijst</p></div>
+  <div><h1>LEGO Bouwer</h1><p>Van foto of beschrijving naar LEGO-figuur, mozaïek of 3D-model, met bouwinstructie per stap en een boodschappenlijst</p></div>
 </header>
 
 <div class="layout" id="app">
@@ -124,12 +124,10 @@
         <div class="drop" id="drop">Klik om een foto te kiezen<br><span class="hint">of sleep een afbeelding hierheen (jpg, png, heic als je browser het ondersteunt)</span></div>
         <input type="file" id="file" accept="image/*" hidden>
         <p class="hint">Tip: een foto met een rustige, effen achtergrond geeft het mooiste figuur. Zet ‘Achtergrond verwijderen’ aan voor een los figuur.</p>
-        <div class="btns"><button class="btn primary" id="btnAiPhoto" disabled>🤖 Maak 3D-model met AI</button></div>
-        <p class="hint">De AI bekijkt je foto en ontwerpt er een 3D-model van. Zonder AI kies je bij ‘Soort bouwwerk’ voor ‘3D-model’: de foto wordt dan zelf rond opgebouwd.</p>
       </div>
       <div id="paneText" style="display:none">
         <textarea id="desc" placeholder="Beschrijf wat je wilt bouwen…"></textarea>
-        <div class="btns"><button class="btn primary" id="btnAiDesc">🤖 Maak met AI</button><button class="btn" id="btnDesc">Maak met trefwoorden</button></div>
+        <div class="btns"><button class="btn primary" id="btnDesc">Maak met trefwoorden</button></div>
         <details>
           <summary>Wat begrijpt de bouwer?</summary>
           <div class="hint" id="wordHelp"></div>
@@ -140,19 +138,6 @@
         <div id="srcLabel" class="hint"></div>
       </div>
       <div id="msg" class="msg"></div>
-      <details id="aiDetails" class="ai">
-        <summary>🤖 AI-instellingen</summary>
-        <label class="row">Aanbieder
-          <select id="aiProvider"><option value="openai">OpenAI (ChatGPT)</option><option value="anthropic">Anthropic (Claude)</option><option value="gemini">Google (Gemini)</option></select>
-        </label>
-        <label class="row">Model <input type="text" id="aiModel"></label>
-        <label class="row">API-sleutel <input type="password" id="aiKey" autocomplete="off" placeholder="plak je sleutel"></label>
-        <label class="row">Onthoud op dit apparaat <input type="checkbox" id="aiRemember" style="margin-left:auto"></label>
-        <label class="row">Grootte AI-model
-          <select id="aiSize"><option value="12">Klein (± 12 noppen)</option><option value="20" selected>Middel (± 20 noppen)</option><option value="28">Groot (± 28 noppen)</option></select>
-        </label>
-        <p class="hint">De sleutel blijft in je eigen browser en gaat alleen naar de gekozen aanbieder. Zet hem nooit in de code op GitHub. Elke aanvraag kost een klein bedrag op jouw account bij de aanbieder. Een foto wordt naar de aanbieder gestuurd; gebruik geen foto's van personen zonder hun toestemming.</p>
-      </details>
     </section>
 
     <section class="card">
@@ -164,7 +149,16 @@
           <option value="mosaic">Mozaïek (plat, op grondplaat)</option>
         </select>
       </label>
-      <label class="row">Breedte <input type="range" id="width" min="6" max="48" step="1" value="24"><span class="v" id="widthV"></span></label>
+      <fieldset class="dimensions">
+        <legend>Formaat en detail</legend>
+        <label class="row">Detailniveau <select id="sizePreset"><option value="">Handmatig</option><option value="32">Compact · 32 noppen breed</option><option value="64">Detail · 64 noppen breed</option><option value="96">Extra detail · 96 noppen breed</option><option value="128">Fijn detail · 128 noppen breed</option><option value="192">XL · 192 noppen breed</option><option value="256">XXL · 256 noppen breed</option></select></label>
+        <label class="row">Breedte (noppen) <input type="number" id="width" min="1" max="256" step="1" value="24" inputmode="numeric"></label>
+        <label class="row">Beeldverhouding behouden <input type="checkbox" id="lockRatio" checked></label>
+        <label class="row"><span id="heightLabel">Hoogte (steenlagen)</span> <input type="number" id="height" min="1" max="320" step="1" value="24" inputmode="numeric" disabled></label>
+        <label class="row only-3d">Max. diepte (noppen) <input type="number" id="depth3d" min="1" max="128" step="1" value="24" inputmode="numeric"></label>
+        <p class="hint" id="dimensionHint" aria-live="polite"></p>
+        <p class="hint">Vul een getal in of kies een detailniveau. Bij figuren vervallen lege randen; het resultaat kan daardoor kleiner worden. In 3D kunnen grotere modellen flink meer stenen nodig hebben.</p>
+      </fieldset>
 
       <label class="row only-standing">Dikte
         <select id="depth"><option value="1">1 nop (stenen 1×N)</option><option value="2">2 noppen (stenen 2×N, steviger)</option></select>
@@ -189,12 +183,11 @@
           <option value="extrude">Recht uitgetrokken (blok)</option>
         </select>
       </label>
-      <label class="row only-3d">Max. dikte <input type="range" id="depth3d" min="1" max="40" value="8"><span class="v" id="depth3dV"></span></label>
       <label class="row only-3d">Binnenkant
         <select id="interior"><option value="same">Zelfde kleur als buitenkant</option><option value="fill">Eén vulkleur (makkelijker sorteren)</option></select>
       </label>
       <label class="row only-3d">Vulkleur <select id="fillColor"></select></label>
-      <p class="hint only-3d">Bij een AI-model bepaalt de AI de vorm en schaalt ‘Breedte’ het model.</p>
+      <p class="hint only-3d">De diepte is een maximum. De ronding bepaalt hoeveel daarvan het model gebruikt. De achterkant is een schatting op basis van de voorkant.</p>
 
       <fieldset>
         <legend>Kleuren</legend>
@@ -249,6 +242,7 @@
 
     <section class="card">
       <h2><span class="num">4</span>Bouwinstructie</h2>
+      <label class="row">Schaal bouwtekening <select id="planZoom"><option value="1">Passend</option><option value="2">2× vergroot</option><option value="4">4× vergroot</option></select></label>
       <div class="stepNav">
         <button class="btn" id="prev">◀</button>
         <input type="range" id="stepRange" min="0" max="0" value="0">
@@ -489,7 +483,7 @@ function findLoose(pieces){
     const below=byY.get(y+1);if(!below)continue;
     for(const a of list)for(const b of below)if(a.x<b.x+b.len&&b.x<a.x+a.len){adj[a.id].push(b.id);adj[b.id].push(a.id);}
   }
-  const maxY=Math.max(...pieces.map(p=>p.y));
+  const maxY=pieces.reduce((m,p)=>Math.max(m,p.y),-1);
   const seen=new Uint8Array(pieces.length),st=[];
   pieces.forEach(p=>{if(p.y===maxY){seen[p.id]=1;st.push(p.id);}});
   while(st.length){const a=st.pop();for(const b of adj[a])if(!seen[b]){seen[b]=1;st.push(b);}}
@@ -628,12 +622,12 @@ function inflateGrid(grid,method,maxDepth){
   if(method==='lathe'){
     const rows=[];let maxR=0;
     for(let r=0;r<H;r++){let l=-1,rt=-1;for(let x=0;x<W;x++)if(grid[r][x]>=0){if(l<0)l=x;rt=x;}rows.push([l,rt]);if(l>=0)maxR=Math.max(maxR,(rt-l+1)/2);}
-    const D=Math.max(1,Math.round(maxR*2)),v=makeVox(W,D,H),cy=D/2;
+    const D=Math.max(1,Math.min(maxDepth,Math.round(maxR*2))),v=makeVox(W,D,H),cy=D/2,depthScale=2*maxR/D;
     for(let r=0;r<H;r++){
       const [l,rt]=rows[r];if(l<0)continue;
       const cx=(l+rt+1)/2,rad=(rt-l+1)/2,z=H-1-r;
       for(let y=0;y<D;y++)for(let x=0;x<W;x++){
-        const dx=x+0.5-cx,dy=y+0.5-cy,rr=Math.hypot(dx,dy);if(rr>rad+0.01)continue;
+        const dx=x+0.5-cx,dy=(y+0.5-cy)*depthScale,rr=Math.hypot(dx,dy);if(rr>rad+0.01)continue;
         let sx=Math.floor(cx+(dx>=0?rr:-rr));sx=Math.min(rt,Math.max(l,sx));let c=grid[r][sx];
         if(c<0)for(let k=1;k<W;k++){if(filled(sx-k,r)){c=grid[r][sx-k];break;}if(filled(sx+k,r)){c=grid[r][sx+k];break;}}
         v.data[vIdx(v,x,y,z)]=c;
@@ -644,10 +638,14 @@ function inflateGrid(grid,method,maxDepth){
   const D=Math.max(1,Math.round(maxDepth)),v=makeVox(W,D,H),c=D/2;
   let dist=null,dmax=1;
   if(method==='inflate'){
-    const bnd=[];
-    for(let r=-1;r<=H;r++)for(let x=-1;x<=W;x++){if(filled(x,r))continue;if(filled(x-1,r)||filled(x+1,r)||filled(x,r-1)||filled(x,r+1))bnd.push([x,r]);}
-    dist=grid.map((row,r)=>row.map((col,x)=>{if(col<0)return 0;let m=1e9;for(const [bx,br] of bnd){const d=Math.hypot(bx-x,(br-r)*1.2);if(d<m)m=d;}return m;}));
-    dist.forEach(row=>row.forEach(d=>{if(d>dmax)dmax=d;}));
+    const diag=Math.hypot(1,1.2),distAt=(x,r)=>x<0||r<0||x>=W||r>=H?0:dist[r][x];
+    dist=grid.map(row=>row.map(c=>c<0?0:Infinity));
+    for(let r=0;r<H;r++)for(let x=0;x<W;x++)if(filled(x,r))
+      dist[r][x]=Math.min(distAt(x-1,r)+1,distAt(x,r-1)+1.2,distAt(x-1,r-1)+diag,distAt(x+1,r-1)+diag);
+    for(let r=H-1;r>=0;r--)for(let x=W-1;x>=0;x--)if(filled(x,r)){
+      dist[r][x]=Math.min(dist[r][x],distAt(x+1,r)+1,distAt(x,r+1)+1.2,distAt(x-1,r+1)+diag,distAt(x+1,r+1)+diag);
+      dmax=Math.max(dmax,dist[r][x]);
+    }
   }
   for(let r=0;r<H;r++)for(let x=0;x<W;x++){
     const col=grid[r][x];if(col<0)continue;const z=H-1-r;let h=D/2;
@@ -662,85 +660,6 @@ function fillInterior(v){
     if(f(x,y,z)&&f(x-1,y,z)&&f(x+1,y,z)&&f(x,y-1,z)&&f(x,y+1,z)&&f(x,y,z-1)&&f(x,y,z+1))list.push(vIdx(v,x,y,z));
   list.forEach(k=>{data[k]=-2;});
   return list.length;
-}
-function nearestColor(ci,pal){
-  if(pal.includes(ci))return ci;
-  const a=COLORS[ci].lab;let best=pal[0],bd=Infinity;
-  for(const p of pal){const b=COLORS[p].lab,d=(a[0]-b[0])**2+(a[1]-b[1])**2+(a[2]-b[2])**2;if(d<bd){bd=d;best=p;}}
-  return best;
-}
-function restrictColors(data,pal,maxC){
-  if(pal.length<COLORS.length)for(let i=0;i<data.length;i++)if(data[i]>=0)data[i]=nearestColor(data[i],pal);
-  const cnt=new Map();for(const c of data)if(c>=0)cnt.set(c,(cnt.get(c)||0)+1);
-  if(cnt.size>maxC){const keep=[...cnt.entries()].sort((a,b)=>b[1]-a[1]).slice(0,maxC).map(e=>e[0]);
-    for(let i=0;i<data.length;i++)if(data[i]>=0)data[i]=nearestColor(data[i],keep);}
-}
-function colorByName(n){
-  const fb=C('Light Bluish Gray');
-  if(typeof n!=='string')return fb;
-  const s=n.trim().toLowerCase();
-  if(/^#?[0-9a-f]{6}$/.test(s)){const [r,g,b]=hexToRgb(s.replace('#',''));const L=rgbToLab(r,g,b);let best=0,bd=Infinity;COLORS.forEach(c=>{const d=(L[0]-c.lab[0])**2+(L[1]-c.lab[1])**2+(L[2]-c.lab[2])**2;if(d<bd){bd=d;best=c.i;}});return best;}
-  let i=COLORS.findIndex(c=>c.bl.toLowerCase()===s||c.nl.toLowerCase()===s);if(i>=0)return i;
-  const alias={'gray':'Light Bluish Gray','grey':'Light Bluish Gray','light gray':'Light Bluish Gray','light grey':'Light Bluish Gray','dark gray':'Dark Bluish Gray','dark grey':'Dark Bluish Gray','brown':'Reddish Brown','skin':'Light Nougat','beige':'Tan','pink':'Dark Pink','purple':'Dark Purple','light blue':'Bright Light Blue','gold':'Bright Light Orange','silver':'Light Bluish Gray','light green':'Bright Green','light yellow':'Bright Light Yellow'};
-  if(alias[s])return C(alias[s]);
-  const w=COLOR_WORDS[normText(s)];if(w)return C(w);
-  const cand=COLORS.filter(c=>s.includes(c.bl.toLowerCase())).sort((a,b)=>b.bl.length-a.bl.length);
-  return cand.length?cand[0].i:fb;
-}
-function extractJson(txt){
-  if(typeof txt!=='string')return txt;
-  const t=txt.replace(/```(?:json)?/gi,'');const a=t.indexOf('{'),b=t.lastIndexOf('}');
-  if(a<0||b<=a)throw new Error('Het AI-antwoord bevat geen JSON.');
-  return JSON.parse(t.slice(a,b+1));
-}
-function sanitizeModel(raw){
-  const m=extractJson(raw);
-  if(!m||!Array.isArray(m.parts)||!m.parts.length)throw new Error('Het AI-antwoord bevat geen onderdelen.');
-  const SH=['box','ellipsoid','cylinder','cone'],parts=[];
-  for(const p of m.parts){
-    if(!p||!Array.isArray(p.from)||!Array.isArray(p.to))continue;
-    const f=p.from.slice(0,3).map(n=>Math.round(+n)),t=p.to.slice(0,3).map(n=>Math.round(+n));
-    if(f.length<3||t.length<3||[...f,...t].some(n=>!isFinite(n)))continue;
-    parts.push({shape:SH.includes(p.shape)?p.shape:'box',color:colorByName(p.color),from:f,to:t,axis:['x','y','z'].includes(p.axis)?p.axis:'z',remove:!!p.remove});
-  }
-  const solid=parts.filter(p=>!p.remove);
-  if(!solid.length)throw new Error('Het AI-antwoord bevat geen bruikbare vormen.');
-  const mn=[Infinity,Infinity,Infinity],mx=[-Infinity,-Infinity,-Infinity];
-  solid.forEach(p=>{for(let i=0;i<3;i++){mn[i]=Math.min(mn[i],p.from[i],p.to[i]);mx[i]=Math.max(mx[i],p.from[i],p.to[i]);}});
-  parts.forEach(p=>{for(let i=0;i<3;i++){p.from[i]-=mn[i];p.to[i]-=mn[i];}});
-  const size=[0,1,2].map(i=>mx[i]-mn[i]+1);
-  if(size.some(n=>n>200))throw new Error('Het AI-model is onrealistisch groot.');
-  return {name:String(m.name||'AI-model').slice(0,60),description:String(m.description||'').slice(0,600),size,parts};
-}
-function insideShape(p,pt,lo,hi){
-  const cen=[0,1,2].map(i=>(lo[i]+hi[i])/2),rad=[0,1,2].map(i=>(hi[i]-lo[i])/2),u=[0,1,2].map(i=>(pt[i]-cen[i])/rad[i]);
-  const e=1e-6;
-  if(p.shape==='box')return Math.abs(u[0])<=1+e&&Math.abs(u[1])<=1+e&&Math.abs(u[2])<=1+e;
-  if(p.shape==='ellipsoid')return u[0]*u[0]+u[1]*u[1]+u[2]*u[2]<=1+e;
-  const ax='xyz'.indexOf(p.axis),o=[0,1,2].filter(i=>i!==ax);
-  if(Math.abs(u[ax])>1+e)return false;
-  const q=u[o[0]]*u[o[0]]+u[o[1]]*u[o[1]];
-  if(p.shape==='cylinder')return q<=1+e;
-  const dir=p.to[ax]>=p.from[ax]?1:-1,t=dir>0?(pt[ax]-lo[ax])/(hi[ax]-lo[ax]):(hi[ax]-pt[ax])/(hi[ax]-lo[ax]);
-  const r=Math.max(0.12,1-t);return q<=r*r+e;
-}
-function voxelizeModel(m,targetW){
-  const [X,Y,Z]=m.size,s=targetW/X;
-  const W=Math.max(1,Math.round(X*s)),D=Math.max(1,Math.round(Y*s)),H=Math.max(1,Math.round(Z*s)),dims=[W,D,H];
-  const v=makeVox(W,D,H);
-  for(const p of m.parts){
-    const lo=[0,1,2].map(i=>Math.min(p.from[i],p.to[i])),hi=[0,1,2].map(i=>Math.max(p.from[i],p.to[i])+1);
-    const i0=[0,1,2].map(i=>Math.max(0,Math.floor(lo[i]*s))),i1=[0,1,2].map(i=>Math.min(dims[i]-1,Math.ceil(hi[i]*s)-1));
-    const val=p.remove?-1:p.color;let count=0;
-    for(let z=i0[2];z<=i1[2];z++)for(let y=i0[1];y<=i1[1];y++)for(let x=i0[0];x<=i1[0];x++){
-      if(insideShape(p,[(x+0.5)/s,(y+0.5)/s,(z+0.5)/s],lo,hi)){v.data[vIdx(v,x,y,z)]=val;count++;}
-    }
-    if(!count&&!p.remove){
-      const c=[0,1,2].map(i=>Math.min(dims[i]-1,Math.max(0,Math.floor((lo[i]+hi[i])/2*s))));
-      v.data[vIdx(v,c[0],c[1],c[2])]=val;
-    }
-  }
-  return v;
 }
 function packVoxels(v,fillColor){
   const {W,D,H,data}=v,bricks=[],owners=[],layers=[];
@@ -792,58 +711,6 @@ function pos3d(b,D){
   return b.w*b.d===1?tl:tl+'–'+br;
 }
 
-/* ====================== AI ====================== */
-const AI_DEFAULT_MODELS={openai:'gpt-4o',anthropic:'claude-sonnet-4-5',gemini:'gemini-2.5-flash'};
-function aiSystemPrompt(){
-  return `You are an expert LEGO sculpture designer. You design a model as a list of simple 3D shapes on a stud grid and return ONLY a JSON object, no other text.
-Coordinate system: x = width in studs (left to right), y = depth in studs (y=0 is the FRONT, facing the viewer), z = height in brick layers (z=0 is the ground). One brick layer is 1.2 times taller than a stud is wide, so a cube that is 10 studs wide is about 8 layers high.
-JSON format:
-{"name":"short Dutch name","description":"2-3 Dutch sentences describing the model","size":[X,Y,Z],"parts":[{"shape":"box|ellipsoid|cylinder|cone","color":"<color name>","from":[x,y,z],"to":[x,y,z],"axis":"x|y|z","remove":false}]}
-Rules:
-- from/to are inclusive integer corners of the bounding box of the shape, inside 0..X-1, 0..Y-1, 0..Z-1.
-- ellipsoid fills its box with a rounded shape; cylinder is round in the plane perpendicular to "axis"; cone is a cylinder that narrows to a point toward the "to" end along "axis".
-- Parts are applied in order: later parts paint over earlier ones. "remove": true carves empty space (for example between legs or arms).
-- Build solid, connected models that stand on z=0 with a stable bottom. No floating parts.
-- Use 15 to 80 parts. Add recognisable details with small parts of 1-2 studs on the outside surface (eyes, nose, mouth, buttons, windows, stripes, logos), mostly on the front (y=0 side).
-- Choose proportions that make the subject instantly recognisable; slightly chunky and cartoonish is good.
-- Use only these color names: ${COLORS.map(c=>c.bl).join(', ')}.`;
-}
-function aiUserPrompt(desc,target,fromPhoto){
-  const base=fromPhoto?'Design a LEGO model of the main subject in this photo. Match its shape, proportions and colours.':'Design a LEGO model of: "'+desc+'".';
-  return base+(fromPhoto&&desc?' Extra wishes from the user: "'+desc+'".':'')+' Target width about '+target+' studs. Return the JSON only.';
-}
-async function callAI(cfg,system,user,imageB64){
-  let res,j;
-  try{
-    if(cfg.provider==='openai'){
-      const content=[{type:'text',text:user}];
-      if(imageB64)content.push({type:'image_url',image_url:{url:'data:image/jpeg;base64,'+imageB64}});
-      res=await fetch('https://api.openai.com/v1/chat/completions',{method:'POST',headers:{'Content-Type':'application/json','Authorization':'Bearer '+cfg.key},
-        body:JSON.stringify({model:cfg.model,messages:[{role:'system',content:system},{role:'user',content}],response_format:{type:'json_object'}})});
-      j=await res.json();if(!res.ok)throw new Error((j.error&&j.error.message)||('HTTP '+res.status));
-      return j.choices[0].message.content;
-    }
-    if(cfg.provider==='anthropic'){
-      const content=[];
-      if(imageB64)content.push({type:'image',source:{type:'base64',media_type:'image/jpeg',data:imageB64}});
-      content.push({type:'text',text:user});
-      res=await fetch('https://api.anthropic.com/v1/messages',{method:'POST',headers:{'Content-Type':'application/json','x-api-key':cfg.key,'anthropic-version':'2023-06-01','anthropic-dangerous-direct-browser-access':'true'},
-        body:JSON.stringify({model:cfg.model,max_tokens:8000,system,messages:[{role:'user',content}]})});
-      j=await res.json();if(!res.ok)throw new Error((j.error&&j.error.message)||('HTTP '+res.status));
-      return j.content.filter(c=>c.type==='text').map(c=>c.text).join('');
-    }
-    const parts=[{text:user}];
-    if(imageB64)parts.push({inline_data:{mime_type:'image/jpeg',data:imageB64}});
-    res=await fetch('https://generativelanguage.googleapis.com/v1beta/models/'+encodeURIComponent(cfg.model)+':generateContent?key='+encodeURIComponent(cfg.key),{method:'POST',headers:{'Content-Type':'application/json'},
-      body:JSON.stringify({systemInstruction:{parts:[{text:system}]},contents:[{role:'user',parts}],generationConfig:{responseMimeType:'application/json'}})});
-    j=await res.json();if(!res.ok)throw new Error((j.error&&j.error.message)||('HTTP '+res.status));
-    return ((j.candidates&&j.candidates[0]&&j.candidates[0].content&&j.candidates[0].content.parts)||[]).map(p=>p.text||'').join('');
-  }catch(e){
-    if(e instanceof TypeError)throw new Error('De AI-aanbieder is niet bereikbaar. Controleer je internetverbinding en de gekozen aanbieder.');
-    throw e;
-  }
-}
-
 /* ====================== 3D-WEERGAVE (three.js) ====================== */
 function makeViewerClass(THREE,OrbitControls){
   return class Viewer{
@@ -855,7 +722,7 @@ function makeViewerClass(THREE,OrbitControls){
       Object.assign(r.domElement.style,{width:'100%',height:'100%',display:'block'});
       this.scene=new THREE.Scene();
       this.camera=new THREE.PerspectiveCamera(35,1,0.1,5000);
-      this.controls=new OrbitControls(this.camera,r.domElement);this.controls.enableDamping=true;
+      this.controls=new OrbitControls(this.camera,r.domElement);this.controls.enableDamping=false;
       this.scene.add(new THREE.HemisphereLight(0xffffff,0x8090a0,1.2));
       const d1=new THREE.DirectionalLight(0xffffff,1.8);d1.position.set(40,80,60);this.scene.add(d1);
       const d2=new THREE.DirectionalLight(0xffffff,0.5);d2.position.set(-50,30,-40);this.scene.add(d2);
@@ -865,9 +732,10 @@ function makeViewerClass(THREE,OrbitControls){
       this.THREE=THREE;this.key='';
       this.resize();
       if(window.ResizeObserver)new ResizeObserver(()=>this.resize()).observe(el);
-      const loop=()=>{requestAnimationFrame(loop);this.controls.update();r.render(this.scene,this.camera);};loop();
+      this.controls.addEventListener('change',()=>this.draw());
     }
-    resize(){const w=this.el.clientWidth||400,h=this.el.clientHeight||300;this.renderer.setSize(w,h,false);this.camera.aspect=w/h;this.camera.updateProjectionMatrix();}
+    draw(){if(this.el.clientWidth)this.renderer.render(this.scene,this.camera);}
+    resize(){const w=this.el.clientWidth||400,h=this.el.clientHeight||300;this.renderer.setSize(w,h,false);this.camera.aspect=w/h;this.camera.updateProjectionMatrix();this.draw();}
     setModel(m){
       const T=this.THREE;
       while(this.group.children.length){const c=this.group.children.pop();if(c.dispose)c.dispose();}
@@ -892,6 +760,7 @@ function makeViewerClass(THREE,OrbitControls){
         this.controls.target.set(0,H*0.6,0);this.camera.position.set(r*0.9,H*0.9+r*0.35,r*1.7);
         this.camera.far=r*30;this.camera.updateProjectionMatrix();this.controls.update();
       }
+      this.draw();
     }
     snapshot(){this.renderer.render(this.scene,this.camera);return this.renderer.domElement.toDataURL('image/png');}
   };
@@ -900,6 +769,7 @@ function makeViewerClass(THREE,OrbitControls){
 /* ====================== UI ====================== */
 if(typeof document!=='undefined'&&document.getElementById('app')){
 const $=id=>document.getElementById(id);
+try{localStorage.removeItem('legoBouwerAI');}catch{}
 const state={spec:null,mode:'standing',grid:null,pieces:[],loose:new Set(),steps:0,xmin:0,xmax:0,swap:{},tool:'view',paintColor:C('Red'),step:0,rows:[],geom:null};
 
 function colorOptions(sel,def){sel.innerHTML=COLORS.map(c=>`<option value="${c.i}"${c.i===def?' selected':''}>${c.nl} (${c.bl})</option>`).join('');}
@@ -931,14 +801,13 @@ function loadFile(f){
   const url=URL.createObjectURL(f),img=new Image();
   img.onload=()=>{
     const sc=Math.min(1,1200/Math.max(img.width,img.height));
-    const cv=document.createElement('canvas');cv.width=Math.round(img.width*sc);cv.height=Math.round(img.height*sc);
+    const cv=document.createElement('canvas');cv.width=Math.max(1,Math.round(img.width*sc));cv.height=Math.max(1,Math.round(img.height*sc));
     cv.getContext('2d').drawImage(img,0,0,cv.width,cv.height);
     URL.revokeObjectURL(url);
     state.spec={type:'photo',canvas:cv,label:f.name.replace(/\.[^.]+$/,'')};
-    state.photo=cv;$('btnAiPhoto').disabled=false;
     state.swap={};hideMsg();process();
   };
-  img.onerror=()=>showMsg('Deze afbeelding kan je browser niet openen. Probeer een JPG of PNG.','err');
+  img.onerror=()=>{URL.revokeObjectURL(url);showMsg('Deze afbeelding kan je browser niet openen. Probeer een JPG of PNG.','err');};
   img.src=url;
 }
 
@@ -947,72 +816,13 @@ $('btnDesc').onclick=()=>{
   const spec=parseDescription($('desc').value);
   if(spec.type==='none'){showMsg('Ik herken geen onderwerp in je beschrijving. Bekijk ‘Wat begrijpt de bouwer?’ of begin met “tekst:”.','err');return;}
   state.spec=spec;state.swap={};hideMsg();
-  const mode=$('mode').value;
-  if(spec.type==='figure')setWidth(mode==='mosaic'?16:16);
-  if(spec.type==='text')setWidth(mode==='mosaic'?Math.min(96,Math.max(16,Math.ceil(spec.text.length*7/16)*16)):Math.min(48,Math.max(12,spec.text.length*7)));
   process();
 };
-$('desc').addEventListener('keydown',e=>{if(e.key==='Enter'&&(e.metaKey||e.ctrlKey))$('btnAiDesc').click();});
-
-/* AI-instellingen */
-function lsGet(){try{return JSON.parse(localStorage.getItem('legoBouwerAI')||'{}');}catch(e){return {};}}
-function lsSet(o){try{localStorage.setItem('legoBouwerAI',JSON.stringify(o));}catch(e){}}
-(function initAi(){
-  const sv=lsGet();
-  $('aiProvider').value=sv.provider||'openai';
-  $('aiModel').value=sv.model||AI_DEFAULT_MODELS[$('aiProvider').value];
-  if(sv.key){$('aiKey').value=sv.key;$('aiRemember').checked=true;}
-  if(sv.size)$('aiSize').value=sv.size;
-})();
-function saveAi(){
-  const o={provider:$('aiProvider').value,model:$('aiModel').value.trim(),size:$('aiSize').value};
-  if($('aiRemember').checked)o.key=$('aiKey').value.trim();
-  lsSet(o);
-}
-let lastProvider=$('aiProvider').value;
-$('aiProvider').addEventListener('change',()=>{
-  const m=$('aiModel').value.trim();
-  if(!m||m===AI_DEFAULT_MODELS[lastProvider])$('aiModel').value=AI_DEFAULT_MODELS[$('aiProvider').value];
-  lastProvider=$('aiProvider').value;saveAi();
-});
-['aiModel','aiKey','aiRemember','aiSize'].forEach(id=>$(id).addEventListener('change',saveAi));
-function photoB64(cv){
-  const sc=Math.min(1,768/Math.max(cv.width,cv.height)),c=document.createElement('canvas');
-  c.width=Math.round(cv.width*sc);c.height=Math.round(cv.height*sc);
-  const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);x.drawImage(cv,0,0,c.width,c.height);
-  return c.toDataURL('image/jpeg',0.85).split(',')[1];
-}
-async function runAI(fromPhoto){
-  const cfg={provider:$('aiProvider').value,model:$('aiModel').value.trim()||AI_DEFAULT_MODELS[$('aiProvider').value],key:$('aiKey').value.trim()};
-  if(!cfg.key){$('aiDetails').open=true;showMsg('Vul eerst je API-sleutel in bij ‘AI-instellingen’.','err');return;}
-  const desc=$('desc').value.trim();
-  if(fromPhoto&&!state.photo){showMsg('Kies eerst een foto.','err');return;}
-  if(!fromPhoto&&!desc){showMsg('Typ eerst een beschrijving.','err');return;}
-  const btn=fromPhoto?$('btnAiPhoto'):$('btnAiDesc'),old=btn.textContent;
-  btn.classList.add('busy');btn.textContent='⏳ AI ontwerpt…';
-  showMsg('🤖 De AI ontwerpt je model. Dit duurt meestal 10 tot 60 seconden.','ok');
-  try{
-    const txt=await callAI(cfg,aiSystemPrompt(),aiUserPrompt(fromPhoto?'':desc,+$('aiSize').value,fromPhoto),fromPhoto?photoB64(state.photo):null);
-    const model=sanitizeModel(txt);
-    state.spec={type:'ai',model,label:model.name};state.swap={};
-    if($('mode').value!=='3d'){$('mode').value='3d';$('bgRemove').checked=true;applyModeUi();}
-    setWidth(Math.min(40,Math.max(6,model.size[0])));
-    showMsg('✅ “'+model.name+'” is ontworpen met '+model.parts.length+' vormen. Je kunt ook ‘Staand figuur’ of ‘Mozaïek’ kiezen.','ok');
-    process();
-  }catch(e){showMsg('AI-fout: '+e.message,'err');}
-  finally{btn.classList.remove('busy');btn.textContent=old;}
-}
-$('btnAiDesc').onclick=()=>runAI(false);
-$('btnAiPhoto').onclick=()=>runAI(true);
+$('desc').addEventListener('keydown',e=>{if(e.key==='Enter'&&(e.metaKey||e.ctrlKey))$('btnDesc').click();});
 
 function makeSourceCanvas(spec,mode){
   if(spec.type==='photo')return spec.canvas;
   const cv=document.createElement('canvas'),ctx=cv.getContext('2d');
-  if(spec.type==='ai'){
-    const v=voxelizeModel(spec.model,spec.model.size[0]),cw=20,chh=24;cv.width=v.W*cw;cv.height=v.H*chh;
-    for(let z=0;z<v.H;z++)for(let x=0;x<v.W;x++)for(let y=0;y<v.D;y++){const c=v.data[vIdx(v,x,y,z)];if(c>=0){ctx.fillStyle=COLORS[c].hex;ctx.fillRect(x*cw,(v.H-1-z)*chh,cw,chh);break;}}
-    return cropTransparent(cv);
-  }
   if(spec.type==='emoji'){
     const S=256,n=spec.emojis.length;cv.width=S*n;cv.height=S;
     ctx.font=Math.round(S*0.82)+'px "Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif';
@@ -1045,54 +855,62 @@ function cropTransparent(cv){
 }
 
 /* instellingen */
-function setWidth(v){$('width').value=v;updateLabels();}
+const LIMIT={width:256,height:320,depth3d:128,cells:2097152};
+function dim(id){return Math.max(1,Math.min(LIMIT[id],Math.round(Number($(id).value)||1)));}
+function requestedDimensions(mode,aspect){
+  const width=dim('width'), auto=$('lockRatio').checked, pitch=mode==='mosaic'?1:1.2;
+  const W=auto?Math.min(width,Math.max(1,Math.floor(LIMIT.height*pitch/aspect))):width;
+  const natural=Math.max(1,Math.round(W*aspect/pitch));
+  const H=auto?Math.min(LIMIT.height,natural):dim('height');
+  if(auto)$('height').value=H;
+  let msg=(mode==='mosaic'?W+' × '+H+' noppen':W+' noppen breed × '+H+' steenlagen hoog');
+  if(mode==='3d')msg+=' × max. '+dim('depth3d')+' noppen diep';
+  if(auto&&W!==width)msg+=' · Breedte automatisch verkleind om binnen de maximale hoogte te blijven';
+  $('dimensionHint').textContent=msg+'.';
+  return {W,H};
+}
 function applyModeUi(){
-  const mode=$('mode').value;state.mode=mode;
-  document.body.classList.toggle('m-standing',mode==='standing');
-  document.body.classList.toggle('m-mosaic',mode==='mosaic');
-  document.body.classList.toggle('m-3d',mode==='3d');
-  const w=$('width');
-  if(mode==='mosaic'){w.min=16;w.max=96;w.step=16;if(+w.value%16)w.value=Math.max(16,Math.round(w.value/16)*16);}
-  else if(mode==='3d'){w.min=6;w.max=40;w.step=1;if(+w.value>40)w.value=40;}
-  else{w.min=6;w.max=48;w.step=1;if(+w.value>48)w.value=48;}
-  if(mode==='3d')loadThree();
+  const mode=$('mode').value;
+  for(const name of ['standing','mosaic','3d'])document.body.classList.toggle('m-'+name,mode===name);
+  $('heightLabel').textContent=mode==='mosaic'?'Hoogte (noppen)':'Hoogte (steenlagen)';
+  $('height').disabled=$('lockRatio').checked;
+  if(!state.spec)$('dimensionHint').textContent='Automatische hoogte verschijnt zodra je een foto of beschrijving kiest.';
   updateLabels();
 }
 function updateLabels(){
-  $('widthV').textContent=$('width').value+' noppen';
   const mc=+$('maxColors').value,pl=PALETTES[$('palette').value].length;
   $('maxColorsV').textContent=mc>=pl?'alle ('+pl+')':mc;
-  $('tolV').textContent=$('tol').value;$('depth3dV').textContent=$('depth3d').value+' noppen';$('brightV').textContent=$('bright').value;$('contrastV').textContent=$('contrast').value;$('satV').textContent=$('sat').value+'%';
+  $('tolV').textContent=$('tol').value;$('brightV').textContent=$('bright').value;
+  $('contrastV').textContent=$('contrast').value;$('satV').textContent=$('sat').value+'%';
 }
 let timer=null;
-function schedule(){updateLabels();clearTimeout(timer);timer=setTimeout(process,180);}
-['width','maxColors','tol','bright','contrast','sat','depth3d'].forEach(id=>$(id).addEventListener('input',schedule));
+function schedule(){updateLabels();clearTimeout(timer);timer=setTimeout(process,220);}
+['maxColors','tol','bright','contrast','sat'].forEach(id=>$(id).addEventListener('input',schedule));
+['width','height','depth3d'].forEach(id=>$(id).addEventListener('change',()=>{
+  $(id).value=dim(id);$('sizePreset').value='';schedule();
+}));
+$('sizePreset').onchange=()=>{const n=+$('sizePreset').value;if(!n)return;$('width').value=n;schedule();};
+$('lockRatio').onchange=()=>{$('height').disabled=$('lockRatio').checked;schedule();};
 ['depth','base','baseColor','ptype','bgColor','palette','sampling','bgRemove','method3d','interior','fillColor'].forEach(id=>$(id).addEventListener('change',schedule));
 $('mode').addEventListener('change',()=>{$('bgRemove').checked=$('mode').value!=='mosaic';applyModeUi();schedule();});
 $('reserve').addEventListener('change',()=>{renderParts();});
+$('planZoom').onchange=()=>{if(state.steps)renderStepUi();};
 
 /* verwerken */
 function process(){
   if(!state.spec)return;
-  const mode=$('mode').value;state.mode=mode;
+  hideMsg();
+  const mode=$('mode').value,g=computeGrid(mode==='3d'?'standing':mode);
+  if(!g)return;
   if(mode==='3d'){
-    let v;
-    if(state.spec.type==='ai'){
-      updateThumb(makeSourceCanvas(state.spec,'standing'));
-      v=voxelizeModel(state.spec.model,+$('width').value);
-      restrictColors(v.data,PALETTES[$('palette').value],+$('maxColors').value);
-      for(let i=0;i<v.data.length;i++){const c=v.data[i];if(c>=0&&state.swap[c]!=null)v.data[i]=state.swap[c];}
-    }else{
-      const g=computeGrid('standing');if(!g)return;
-      v=inflateGrid(g,$('method3d').value,+$('depth3d').value);
-    }
-    if($('interior').value==='fill')fillInterior(v);
-    v=trimVox(v);
+    const D=dim('depth3d');
+    if(g.length*g[0].length*D>LIMIT.cells){showMsg('Dit formaat is te groot voor de browser. Verklein breedte, hoogte of diepte. Je vorige bouwplan blijft bewaard.','warn');return;}
+    let v=trimVox(inflateGrid(g,$('method3d').value,D));
     if(!v){showMsg('Het model is leeg. Probeer andere instellingen.','err');return;}
-    state.vox=v;state.grid=null;state.step=0;rebuild();return;
-  }
-  const g=computeGrid(mode);if(!g)return;
-  state.grid=g;state.step=0;rebuild();
+    if($('interior').value==='fill')fillInterior(v);
+    state.vox=v;state.grid=null;
+  }else{state.vox=null;state.grid=g;}
+  state.mode=mode;state.step=0;rebuild();
 }
 function updateThumb(src){if(!src)return;$('thumb').src=src.toDataURL();$('thumb').style.display='block';$('srcLabel').innerHTML='<b>'+escapeHtml(state.spec.label||'')+'</b>';}
 function computeGrid(mode){
@@ -1100,10 +918,8 @@ function computeGrid(mode){
   if(!src){showMsg('Dit onderwerp kon je browser niet tekenen. Probeer een ander woord.','err');return null;}
   const isPhoto=state.spec.type==='photo';
   updateThumb(src);
-  const W=+$('width').value,a=src.height/src.width;
-  let H,fit;
-  if(mode==='mosaic'){fit=isPhoto?'cover':'contain';H=fit==='cover'?Math.max(16,Math.round(W*a/16)*16):Math.max(16,Math.ceil(W*a/16)*16);H=Math.min(H,128);}
-  else{fit='stretch';H=Math.min(120,Math.max(1,Math.round(W*a/1.2)));}
+  const a=src.height/src.width,{W,H}=requestedDimensions($('mode').value,a);
+  const fit=$('lockRatio').checked&&mode==='mosaic'?'contain':'stretch';
   const k=Math.max(2,Math.min(8,Math.floor(Math.sqrt(350000/(W*H)))));
   const pw=W*k,ph=H*k,work=document.createElement('canvas');work.width=pw;work.height=ph;
   const ctx=work.getContext('2d',{willReadFrequently:true});
@@ -1166,6 +982,7 @@ function renderBuild(cv,o){
   let s,ch,top;
   if(mosaic){s=Math.min(o.width/cols,o.maxHeight/st.H);ch=s;top=0;}
   else{const hu=0.25+st.H*1.2+(st.withBase?0.4:0);s=Math.min(o.width/cols,o.maxHeight/hu);ch=1.2*s;top=0.25*s;}
+  s*=o.zoom||1;ch*=o.zoom||1;top*=o.zoom||1;
   const cssW=Math.ceil(cols*s),cssH=Math.ceil(mosaic?st.H*s:top+st.H*ch+(st.withBase?0.4*s:0));
   cv.width=Math.max(1,Math.round(cssW*dpr));cv.height=Math.max(1,Math.round(cssH*dpr));cv.style.width=cssW+'px';cv.style.height=cssH+'px';
   const ctx=cv.getContext('2d');ctx.setTransform(dpr,0,0,dpr,0,0);ctx.clearRect(0,0,cssW,cssH);
@@ -1216,12 +1033,18 @@ function loadThree(){
     .catch(e=>{console.error(e);showMsg('De 3D-weergave kon niet laden (geen internet of geblokkeerd). Het bouwplan en de lijst werken wel.','warn');return false;});
   return threeP;
 }
-function getViewer(id){if(!window.LegoViewer)return null;if(!viewers[id])viewers[id]=new window.LegoViewer($(id));return viewers[id];}
+function getViewer(id){
+  if(!window.LegoViewer||viewers[id]===false)return null;
+  if(!viewers[id])try{viewers[id]=new window.LegoViewer($(id));}catch{
+    viewers[id]=false;$(id).textContent='3D-weergave niet beschikbaar. De bouwtekening blijft bruikbaar.';return null;
+  }
+  return viewers[id];
+}
 function payload(upto,hl){return {bricks:state.pieces,W:state.W,D:state.D,H:state.H,hex:COLORS.map(c=>c.hex),upto,highlight:hl};}
-function render3D(){loadThree().then(ok=>{const v=ok&&getViewer('view3d');if(v)v.setModel(payload(Infinity,-1));});}
+function render3D(){loadThree().then(ok=>{const v=ok&&state.mode==='3d'&&getViewer('view3d');if(v)v.setModel(payload(Infinity,-1));});}
 function renderPlan(cv,i,o){
   const st=state,z=st.layers[i],W=st.W,D=st.D,dpr=o.dpr||Math.min(2,window.devicePixelRatio||1);
-  const ml=30,mt=18,mb=22,s=Math.max(5,Math.min((o.width-ml-6)/W,(o.maxHeight-mt-mb)/D));
+  const ml=36,mt=18,mb=22,s=Math.max(1,Math.min((o.width-ml-6)/W,(o.maxHeight-mt-mb)/D))*(o.zoom||1);
   const cssW=Math.ceil(ml+W*s+6),cssH=Math.ceil(mt+D*s+mb);
   cv.width=Math.round(cssW*dpr);cv.height=Math.round(cssH*dpr);cv.style.width=cssW+'px';cv.style.height=cssH+'px';
   const ctx=cv.getContext('2d');ctx.setTransform(dpr,0,0,dpr,0,0);ctx.clearRect(0,0,cssW,cssH);
@@ -1259,9 +1082,9 @@ function renderStepUi(){
   $('stepTitle').textContent='Stap '+(state.step+1)+' / '+state.steps+' · '+stepLabel(state.step);
   const wrap=$('stepWrap');
   if(state.mode==='3d'){
-    renderPlan($('stepCanvas'),state.step,{width:Math.max(180,wrap.clientWidth-24),maxHeight:520});
+    renderPlan($('stepCanvas'),state.step,{width:Math.max(180,wrap.clientWidth-24),maxHeight:520,zoom:+$('planZoom').value});
     const stp=state.step;loadThree().then(ok=>{const v=ok&&getViewer('step3d');if(v&&state.mode==='3d')v.setModel(payload(stp,stp));});
-  }else renderBuild($('stepCanvas'),{width:Math.max(180,wrap.clientWidth-24),maxHeight:460,upto:state.step,highlight:state.step});
+  }else renderBuild($('stepCanvas'),{width:Math.max(180,wrap.clientWidth-24),maxHeight:460,zoom:+$('planZoom').value,upto:state.step,highlight:state.step});
   const list=stepParts(state.step);
   $('stepIntro').textContent=stepIntro(state.step);
   $('stepList').innerHTML=list.map(g=>`<li><span class="sw" style="background:${COLORS[g.color].hex}"></span><span class="qty">${g.positions.length}×</span><span>${g.name} · ${COLORS[g.color].nl}<br><span class="pos">positie ${g.positions.join(', ')}</span></span></li>`).join('');
@@ -1294,12 +1117,11 @@ function renderSummary(){
   const cm=v=>v.toFixed(1).replace('.',',');
   if(st.mode==='3d'){
     stats=[[st.W+' × '+st.D+' × '+st.H,'breed × diep × lagen'],[n,'stenen'],[cols,'kleuren'],[cm(st.W*0.8)+' × '+cm(st.D*0.8)+' × '+cm(st.H*0.96+0.17),'cm (b × d × h)']];
-    const aiDesc=st.spec.type==='ai'&&st.spec.model.description?`<p><i>${escapeHtml(st.spec.model.description)}</i></p>`:'';
-    html=`<p><b>${label}</b> als 3D LEGO-model: ${st.W} noppen breed, ${st.D} noppen diep en ${st.H} lagen hoog, ongeveer ${cm(st.W*0.8)} × ${cm(st.D*0.8)} × ${cm(st.H*0.96+0.17)} cm. Je bouwt het met ${n} stenen in ${cols} kleuren.</p>${aiDesc}
+    html=`<p><b>${label}</b> als 3D LEGO-model: ${st.W} noppen breed, ${st.D} noppen diep en ${st.H} lagen hoog, ongeveer ${cm(st.W*0.8)} × ${cm(st.D*0.8)} × ${cm(st.H*0.96+0.17)} cm. Je bouwt het met ${n} stenen in ${cols} kleuren.</p>
     <ul><li>Bouw laag voor laag van onder naar boven met het bovenaanzicht bij de bouwinstructie.</li>
     <li>De stenen wisselen per laag van richting, zodat de lagen stevig in elkaar grijpen.</li>
     ${$('interior').value==='fill'?'<li>Stenen die alleen aan de binnenkant zitten zijn in de vulkleur; stenen die ook aan de buitenkant komen krijgen de buitenkleur, zodat alles stevig in elkaar grijpt.</li>':''}</ul>`;
-    if(st.loose.size)html+=`<div class="msg warn show">⚠️ ${st.loose.size} ${st.loose.size===1?'steen zit':'stenen zitten'} niet vast aan de rest van het model (rood gestippeld in het bouwplan). Maak het model breder of dikker, kies een andere 3D-vorm of laat de AI het opnieuw ontwerpen.</div>`;
+    if(st.loose.size)html+=`<div class="msg warn show">⚠️ ${st.loose.size} ${st.loose.size===1?'steen zit':'stenen zitten'} niet vast aan de rest van het model (rood gestippeld in het bouwplan). Maak het model breder of dikker, kies een andere 3D-vorm of probeer een foto met een rustigere achtergrond.</div>`;
   }else if(st.mode==='mosaic'){
     const bp=mosaicBaseplates(st.W,st.H);
     stats=[[st.W+' × '+st.H,'noppen'],[n,'onderdelen'],[cols,'kleuren'],[(st.W*0.8).toFixed(1).replace('.',',')+' × '+(st.H*0.8).toFixed(1).replace('.',','),'cm']];
@@ -1357,12 +1179,12 @@ $('copyCsv').onclick=()=>{if(state.rows.length)copyText(toCsv(state.rows),'Tabel
 $('print').onclick=()=>{
   if(!state.pieces.length)return;
   const pa=$('printArea'),tmp=document.createElement('canvas');
-  const img=(o)=>{renderBuild(tmp,Object.assign({width:640,maxHeight:520,dpr:2,showLoose:false},o));return tmp.toDataURL('image/png');};
+  const img=(o)=>{renderBuild(tmp,Object.assign({width:640,maxHeight:520,dpr:1,showLoose:false},o));return tmp.toDataURL('image/png');};
   if(state.mode==='3d'){
     const snap=viewers.view3d?viewers.view3d.snapshot():'';
     let h3=`<h1>LEGO Bouwer – ${escapeHtml(state.spec.label||'')}</h1>${$('summary').innerHTML}${snap?`<img src="${snap}">`:''}<h2>Boodschappenlijst</h2>${$('partsTable').outerHTML}<h2>Bouwinstructie</h2>`;
     for(let i=0;i<state.steps;i++){
-      renderPlan(tmp,i,{width:640,maxHeight:560,dpr:2});
+      renderPlan(tmp,i,{width:640,maxHeight:560,dpr:1});
       h3+=`<div class="pstep"><h3>Stap ${i+1} · ${stepLabel(i)}</h3><img src="${tmp.toDataURL('image/png')}" style="max-height:120mm"><ul>${stepParts(i).map(g=>`<li>${g.positions.length}× ${g.name} · ${COLORS[g.color].nl} — ${g.positions.join(', ')}</li>`).join('')}</ul></div>`;
     }
     pa.innerHTML=h3;setTimeout(()=>window.print(),300);return;
@@ -1404,7 +1226,7 @@ function escapeHtml(s){return String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'
 let rt=0;window.addEventListener('resize',()=>{clearTimeout(rt);rt=setTimeout(()=>{if(state.pieces.length){if(state.mode!=='3d')renderPreview();renderStepUi();}},150);});
 applyModeUi();
 }
-if(typeof module!=='undefined')module.exports={inflateGrid,voxelizeModel,sanitizeModel,packVoxels,trimVox,fillInterior,restrictColors,colorByName,pos3d,rowLabel,aiSystemPrompt,aiUserPrompt,COLORS,C,parseDescription,splitRun,buildStanding,buildMosaic,findLoose,aggregateParts,toBrickLinkXml,toCsv,trimGrid,FIG_TEMPLATE,partInfo,mosaicBaseplates,EMOJI};
+if(typeof module!=='undefined')module.exports={inflateGrid,packVoxels,trimVox,fillInterior,pos3d,rowLabel,COLORS,C,parseDescription,splitRun,buildStanding,buildMosaic,findLoose,aggregateParts,toBrickLinkXml,toCsv,trimGrid,FIG_TEMPLATE,partInfo,mosaicBaseplates,EMOJI};
 </script>
 </body>
 </html>
